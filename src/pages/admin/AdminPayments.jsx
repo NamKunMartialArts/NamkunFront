@@ -1,8 +1,8 @@
 import { useEffect, useState, useCallback } from 'react'
-import { AlertTriangle, Plus, CheckCircle, CreditCard, FileText, ShoppingBag, GraduationCap, Award, Calendar, Tag, Trash2 } from 'lucide-react'
+import { AlertTriangle, Plus, CheckCircle, CreditCard, FileText, ShoppingBag, GraduationCap, Award, Calendar, Tag, Trash2, RefreshCw } from 'lucide-react'
 import { paymentService, studentService, chargeService } from '../../services/index'
 import {
-  Spinner, EmptyState, StatusBadge, Modal, SectionHeader, Skeleton, InlineAlert, ConfirmDialog
+  Spinner, EmptyState, StatusBadge, Modal, SectionHeader, Skeleton, ConfirmDialog
 } from '../../components/ui/index'
 import { fmtDate, fmtCurrency, fmtMonth } from '../../utils/helpers'
 import toast from 'react-hot-toast'
@@ -22,15 +22,19 @@ export default function AdminPayments() {
   const [tab,        setTab]        = useState('alerts')
   const [loading,    setLoading]    = useState(true)
   const [creating,   setCreating]   = useState(false)
-  const [creatingCharge, setCreatingCharge] = useState(null) // categoría activa al crear
+  const [generating, setGenerating] = useState(false)
+  const [updating,   setUpdating]   = useState(false)
+  const [creatingCharge, setCreatingCharge] = useState(null)
+
+  const now = new Date()
+  const [reportMonth, setReportMonth] = useState(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  )
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const now   = new Date()
-      const year  = now.getFullYear()
-      const month = String(now.getMonth() + 1).padStart(2, '0')
-
+      const [year, month] = reportMonth.split('-')
       const [a, r, c] = await Promise.all([
         paymentService.getAlerts(),
         paymentService.getMonthlyReport({ year, month }),
@@ -51,7 +55,7 @@ export default function AdminPayments() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [reportMonth])
 
   useEffect(() => { load() }, [load])
 
@@ -61,6 +65,14 @@ export default function AdminPayments() {
       toast.success('Pago marcado como pagado')
       load()
     } catch { toast.error('Error al actualizar pago') }
+  }
+
+  async function deletePayment(id) {
+    try {
+      await paymentService.delete(id)
+      toast.success('Pago eliminado')
+      load()
+    } catch { toast.error('Error al eliminar pago') }
   }
 
   async function markChargePaid(id) {
@@ -82,8 +94,8 @@ export default function AdminPayments() {
   const overdueAlerts = alerts.filter(p => p.daysOverdue > 0)
 
   const allTabs = [
-    { key: 'alerts',  label: 'Alertas',          icon: AlertTriangle },
-    { key: 'report',  label: 'Mensualidades',     icon: FileText      },
+    { key: 'alerts',  label: 'Alertas',      icon: AlertTriangle },
+    { key: 'report',  label: 'Mensualidades', icon: FileText      },
     ...CHARGE_CATEGORIES.map(c => ({ key: c.key, label: c.label, icon: c.icon })),
   ]
 
@@ -96,19 +108,23 @@ export default function AdminPayments() {
           <div className="flex gap-2">
             {CHARGE_CATEGORIES.map(cat => (
               tab === cat.key && (
-                <button
-                  key={cat.key}
-                  onClick={() => setCreatingCharge(cat.key)}
-                  className="btn-primary flex items-center gap-2"
-                >
+                <button key={cat.key} onClick={() => setCreatingCharge(cat.key)} className="btn-primary flex items-center gap-2">
                   <Plus size={15} /> Nuevo {cat.label.slice(0,-1) || cat.label}
                 </button>
               )
             ))}
             {(tab === 'alerts' || tab === 'report') && (
-              <button onClick={() => setCreating(true)} className="btn-primary flex items-center gap-2">
-                <Plus size={15} /> Nueva mensualidad
-              </button>
+              <div className="flex gap-2">
+                <button onClick={() => setUpdating(true)} className="btn-secondary flex items-center gap-2">
+                  <RefreshCw size={15} /> Actualizar importes
+                </button>
+                <button onClick={() => setGenerating(true)} className="btn-secondary flex items-center gap-2">
+                  <Calendar size={15} /> Generar mensualidades
+                </button>
+                <button onClick={() => setCreating(true)} className="btn-primary flex items-center gap-2">
+                  <Plus size={15} /> Nueva mensualidad
+                </button>
+              </div>
             )}
           </div>
         }
@@ -128,21 +144,16 @@ export default function AdminPayments() {
         </div>
       )}
 
-      {/* Tabs */}
       <div className="flex flex-wrap gap-1 bg-dojo-dark p-1 rounded-lg border border-dojo-border">
         {allTabs.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
+          <button key={key} onClick={() => setTab(key)}
             className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-all
-              ${tab === key ? 'bg-dojo-red text-white shadow' : 'text-dojo-text/60 hover:text-dojo-text'}`}
-          >
+              ${tab === key ? 'bg-dojo-red text-white shadow' : 'text-dojo-text/60 hover:text-dojo-text'}`}>
             <Icon size={13} /> {label}
           </button>
         ))}
       </div>
 
-      {/* Content */}
       <div className="card overflow-hidden">
         {loading ? (
           <div className="p-6 space-y-4">
@@ -151,7 +162,14 @@ export default function AdminPayments() {
         ) : tab === 'alerts' ? (
           <AlertsTable payments={alerts} onMarkPaid={markPaid} />
         ) : tab === 'report' ? (
-          <ReportTable payments={report} onMarkPaid={markPaid} />
+          <>
+            <div className="flex items-center gap-3 px-5 py-3 border-b border-dojo-border bg-dojo-dark/30">
+              <label className="text-xs font-mono text-dojo-text/50">Mes:</label>
+              <input type="month" className="input py-1 px-2 text-sm w-40"
+                value={reportMonth} onChange={e => setReportMonth(e.target.value)} />
+            </div>
+            <ReportTable payments={report} onMarkPaid={markPaid} onDelete={deletePayment} />
+          </>
         ) : (
           <ChargesTable
             charges={charges[tab] ?? []}
@@ -162,14 +180,44 @@ export default function AdminPayments() {
         )}
       </div>
 
-      <CreatePaymentModal open={creating} onClose={() => setCreating(false)} onRefresh={load} />
-
-      <CreateChargeModal
-        open={!!creatingCharge}
-        category={creatingCharge}
-        onClose={() => setCreatingCharge(null)}
-        onRefresh={load}
+      {/* Generar mensualidades */}
+      <ConfirmDialog
+        open={generating}
+        onClose={() => setGenerating(false)}
+        onConfirm={async () => {
+          try {
+            const [year, month] = reportMonth.split('-')
+            const res = await paymentService.generateMonthly({ year, month })
+            toast.success(res.message ?? 'Mensualidades generadas')
+            load()
+          } catch { toast.error('Error al generar mensualidades') }
+        }}
+        title="Generar mensualidades del mes"
+        description="Se crearán las mensualidades para todos los alumnos activos con cuota configurada que aún no tengan pago este mes. La fecha límite será el día 5."
+        confirmLabel="Generar"
+        variant="danger"
       />
+
+      {/* Actualizar importes */}
+      <ConfirmDialog
+        open={updating}
+        onClose={() => setUpdating(false)}
+        onConfirm={async () => {
+          try {
+            const [year, month] = reportMonth.split('-')
+            const res = await paymentService.updateMonthlyAmounts({ year, month })
+            toast.success(res.message ?? 'Importes actualizados')
+            load()
+          } catch { toast.error('Error al actualizar importes') }
+        }}
+        title="Actualizar importes del mes"
+        description="Se actualizarán los importes de todas las mensualidades PENDIENTES del mes seleccionado con la cuota actual de cada alumno. Las mensualidades ya pagadas no se modifican."
+        confirmLabel="Actualizar"
+        variant="danger"
+      />
+
+      <CreatePaymentModal open={creating} onClose={() => setCreating(false)} onRefresh={load} />
+      <CreateChargeModal open={!!creatingCharge} category={creatingCharge} onClose={() => setCreatingCharge(null)} onRefresh={load} />
     </div>
   )
 }
@@ -222,49 +270,67 @@ function AlertsTable({ payments, onMarkPaid }) {
 }
 
 // ─── REPORT TABLE ─────────────────────────────────────────────────────────────
-function ReportTable({ payments, onMarkPaid }) {
+function ReportTable({ payments, onMarkPaid, onDelete }) {
+  const [confirmId, setConfirmId] = useState(null)
+
   if (payments.length === 0) return <EmptyState icon={CreditCard} title="Sin registros" description="No hay mensualidades este mes" />
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full">
-        <thead className="bg-dojo-dark/50 border-b border-dojo-border">
-          <tr>
-            <th className="table-header">Alumno</th>
-            <th className="table-header">Mes</th>
-            <th className="table-header">Importe</th>
-            <th className="table-header hidden md:table-cell">Método</th>
-            <th className="table-header hidden lg:table-cell">Fecha pago</th>
-            <th className="table-header">Estado</th>
-            <th className="table-header text-right">Acción</th>
-          </tr>
-        </thead>
-        <tbody>
-          {payments.map(p => (
-            <tr key={p._id} className="table-row">
-              <td className="table-cell">
-                <p className="text-dojo-light text-sm font-500">
-                  {typeof p.student === 'string' ? p.student : (p.student?.fullName ?? '—')}
-                </p>
-              </td>
-              <td className="table-cell text-xs font-mono">{fmtMonth(p.month)}</td>
-              <td className="table-cell font-mono text-dojo-light">{fmtCurrency(p.amount)}</td>
-              <td className="table-cell hidden md:table-cell capitalize text-xs">{p.paymentMethod ?? '—'}</td>
-              <td className="table-cell hidden lg:table-cell text-xs font-mono text-dojo-text/60">
-                {p.paymentDate ? fmtDate(p.paymentDate) : '—'}
-              </td>
-              <td className="table-cell"><StatusBadge paid={p.paid} dueDate={p.dueDate} /></td>
-              <td className="table-cell text-right">
-                {!p.paid && (
-                  <button onClick={() => onMarkPaid(p._id)} className="btn-ghost text-xs text-dojo-success flex items-center gap-1 ml-auto">
-                    <CheckCircle size={13} /> Pagar
-                  </button>
-                )}
-              </td>
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead className="bg-dojo-dark/50 border-b border-dojo-border">
+            <tr>
+              <th className="table-header">Alumno</th>
+              <th className="table-header">Mes</th>
+              <th className="table-header">Importe</th>
+              <th className="table-header hidden md:table-cell">Método</th>
+              <th className="table-header hidden lg:table-cell">Fecha pago</th>
+              <th className="table-header">Estado</th>
+              <th className="table-header text-right">Acciones</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {payments.map(p => (
+              <tr key={p._id} className="table-row">
+                <td className="table-cell">
+                  <p className="text-dojo-light text-sm font-500">
+                    {typeof p.student === 'string' ? p.student : (p.student?.fullName ?? '—')}
+                  </p>
+                </td>
+                <td className="table-cell text-xs font-mono">{fmtMonth(p.month)}</td>
+                <td className="table-cell font-mono text-dojo-light">{fmtCurrency(p.amount)}</td>
+                <td className="table-cell hidden md:table-cell capitalize text-xs">{p.paymentMethod ?? '—'}</td>
+                <td className="table-cell hidden lg:table-cell text-xs font-mono text-dojo-text/60">
+                  {p.paymentDate ? fmtDate(p.paymentDate) : '—'}
+                </td>
+                <td className="table-cell"><StatusBadge paid={p.paid} dueDate={p.dueDate} /></td>
+                <td className="table-cell text-right">
+                  <div className="flex items-center justify-end gap-2">
+                    {!p.paid && (
+                      <button onClick={() => onMarkPaid(p._id)} className="btn-ghost text-xs text-dojo-success flex items-center gap-1">
+                        <CheckCircle size={13} /> Pagar
+                      </button>
+                    )}
+                    <button onClick={() => setConfirmId(p._id)} className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-red">
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ConfirmDialog
+        open={!!confirmId}
+        onClose={() => setConfirmId(null)}
+        onConfirm={() => { onDelete(confirmId); setConfirmId(null) }}
+        title="Eliminar pago"
+        description="¿Eliminar este pago? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        variant="danger"
+      />
+    </>
   )
 }
 
@@ -273,32 +339,20 @@ function ChargesTable({ charges, category, onMarkPaid, onDelete }) {
   const [confirmId, setConfirmId] = useState(null)
 
   if (!charges || charges.length === 0) return (
-    <EmptyState
-      icon={category?.icon ?? Tag}
-      title={`Sin cargos de ${category?.label?.toLowerCase()}`}
-      description="Crea el primer cargo con el botón de arriba"
-    />
+    <EmptyState icon={category?.icon ?? Tag} title={`Sin cargos de ${category?.label?.toLowerCase()}`} description="Crea el primer cargo con el botón de arriba" />
   )
 
-  const total       = charges.reduce((s, c) => s + c.amount, 0)
-  const totalPaid   = charges.filter(c => c.paid).reduce((s, c) => s + c.amount, 0)
-  const totalPending= total - totalPaid
+  const total        = charges.reduce((s, c) => s + c.amount, 0)
+  const totalPaid    = charges.filter(c => c.paid).reduce((s, c) => s + c.amount, 0)
+  const totalPending = total - totalPaid
 
   return (
     <>
-      {/* Resumen */}
       <div className="flex gap-6 px-5 py-3 border-b border-dojo-border bg-dojo-dark/30">
-        <span className="text-xs font-mono text-dojo-text/50">
-          Total: <span className="text-dojo-light">{fmtCurrency(total)}</span>
-        </span>
-        <span className="text-xs font-mono text-dojo-text/50">
-          Cobrado: <span className="text-dojo-success">{fmtCurrency(totalPaid)}</span>
-        </span>
-        <span className="text-xs font-mono text-dojo-text/50">
-          Pendiente: <span className="text-dojo-gold">{fmtCurrency(totalPending)}</span>
-        </span>
+        <span className="text-xs font-mono text-dojo-text/50">Total: <span className="text-dojo-light">{fmtCurrency(total)}</span></span>
+        <span className="text-xs font-mono text-dojo-text/50">Cobrado: <span className="text-dojo-success">{fmtCurrency(totalPaid)}</span></span>
+        <span className="text-xs font-mono text-dojo-text/50">Pendiente: <span className="text-dojo-gold">{fmtCurrency(totalPending)}</span></span>
       </div>
-
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-dojo-dark/50 border-b border-dojo-border">
@@ -315,16 +369,10 @@ function ChargesTable({ charges, category, onMarkPaid, onDelete }) {
           <tbody>
             {charges.map(c => (
               <tr key={c._id} className="table-row">
-                <td className="table-cell">
-                  <p className="text-dojo-light text-sm font-500">
-                    {c.student?.fullName ?? '—'}
-                  </p>
-                </td>
+                <td className="table-cell"><p className="text-dojo-light text-sm font-500">{c.student?.fullName ?? '—'}</p></td>
                 <td className="table-cell text-sm">{c.description}</td>
                 <td className="table-cell font-mono text-dojo-light">{fmtCurrency(c.amount)}</td>
-                <td className="table-cell hidden md:table-cell text-xs font-mono text-dojo-text/60">
-                  {c.dueDate ? fmtDate(c.dueDate) : '—'}
-                </td>
+                <td className="table-cell hidden md:table-cell text-xs font-mono text-dojo-text/60">{c.dueDate ? fmtDate(c.dueDate) : '—'}</td>
                 <td className="table-cell hidden lg:table-cell capitalize text-xs">{c.paymentMethod}</td>
                 <td className="table-cell"><StatusBadge paid={c.paid} dueDate={c.dueDate} /></td>
                 <td className="table-cell text-right">
@@ -344,7 +392,6 @@ function ChargesTable({ charges, category, onMarkPaid, onDelete }) {
           </tbody>
         </table>
       </div>
-
       <ConfirmDialog
         open={!!confirmId}
         onClose={() => setConfirmId(null)}
@@ -363,14 +410,11 @@ function CreateChargeModal({ open, category, onClose, onRefresh }) {
   const [students, setStudents] = useState([])
   const [form, setForm] = useState({ student: '', description: '', amount: '', dueDate: '', paymentMethod: 'efectivo', notes: '' })
   const [loading, setLoading] = useState(false)
-
   const catInfo = CHARGE_CATEGORIES.find(c => c.key === category)
 
   useEffect(() => {
     if (open) {
-      studentService.getAll()
-        .then(d => setStudents(Array.isArray(d) ? d : (d?.students ?? [])))
-        .catch(() => {})
+      studentService.getAll().then(d => setStudents(Array.isArray(d) ? d : (d?.students ?? []))).catch(() => {})
       setForm({ student: '', description: '', amount: '', dueDate: '', paymentMethod: 'efectivo', notes: '' })
     }
   }, [open])
@@ -382,22 +426,15 @@ function CreateChargeModal({ open, category, onClose, onRefresh }) {
     setLoading(true)
     try {
       await chargeService.create({
-        studentId:     form.student,
-        category,
-        description:   form.description,
-        amount:        parseFloat(form.amount),
-        dueDate:       form.dueDate || null,
-        paymentMethod: form.paymentMethod,
-        notes:         form.notes,
+        studentId: form.student, category, description: form.description,
+        amount: parseFloat(form.amount), dueDate: form.dueDate || null,
+        paymentMethod: form.paymentMethod, notes: form.notes,
       })
       toast.success('Cargo creado correctamente')
-      onRefresh()
-      onClose()
+      onRefresh(); onClose()
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Error al crear cargo')
-    } finally {
-      setLoading(false)
-    }
+    } finally { setLoading(false) }
   }
 
   return (
@@ -413,15 +450,8 @@ function CreateChargeModal({ open, category, onClose, onRefresh }) {
         <div>
           <label className="label">Descripción *</label>
           <input className="input" value={form.description} onChange={set('description')} required
-            placeholder={
-              category === 'material'    ? 'Ej: Dobok talla M' :
-              category === 'inscripcion' ? 'Ej: Inscripción torneo mayo' :
-              category === 'licencia'    ? 'Ej: Licencia federativa 2025' :
-              category === 'evento'      ? 'Ej: Cuota campeonato regional' :
-              'Descripción del cargo'
-            }
-            maxLength={200}
-          />
+            placeholder={category === 'material' ? 'Ej: Dobok talla M' : category === 'inscripcion' ? 'Ej: Inscripción torneo mayo' : category === 'licencia' ? 'Ej: Licencia federativa 2025' : category === 'evento' ? 'Ej: Cuota campeonato regional' : 'Descripción del cargo'}
+            maxLength={200} />
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
@@ -457,7 +487,14 @@ function CreateChargeModal({ open, category, onClose, onRefresh }) {
   )
 }
 
-// ─── CREATE PAYMENT MODAL (mensualidad) ───────────────────────────────────────
+// ─── CREATE PAYMENT MODAL ─────────────────────────────────────────────────────
+function getDefaultDueDate(monthStr) {
+  if (!monthStr || monthStr.length < 7) return ''
+  const [year, month] = monthStr.split('-')
+  if (!year || !month || year.length < 4) return ''
+  return `${year}-${month.padStart(2, '0')}-05`
+}
+
 function CreatePaymentModal({ open, onClose, onRefresh }) {
   const [students, setStudents] = useState([])
   const [form, setForm] = useState({ student: '', month: '', amount: '', dueDate: '', paymentMethod: 'tarjeta', notes: '' })
@@ -469,30 +506,31 @@ function CreatePaymentModal({ open, onClose, onRefresh }) {
     }
   }, [open])
 
-  const set = f => e => setForm({ ...form, [f]: e.target.value })
+  const set = f => e => {
+    const value = e.target.value
+    if (f === 'month') {
+      setForm(prev => ({ ...prev, month: value, dueDate: getDefaultDueDate(value) }))
+    } else {
+      setForm(prev => ({ ...prev, [f]: value }))
+    }
+  }
 
   async function submit(e) {
     e.preventDefault()
     setLoading(true)
     try {
       await paymentService.create({
-        studentId:     form.student,
-        month:         form.month,
-        year:          parseInt(form.month?.split('-')[0]),
-        amount:        parseFloat(form.amount),
-        dueDate:       form.dueDate,
-        paymentMethod: form.paymentMethod,
-        notes:         form.notes,
+        studentId: form.student, month: form.month,
+        year: parseInt(form.month?.split('-')[0]),
+        amount: parseFloat(form.amount), dueDate: form.dueDate,
+        paymentMethod: form.paymentMethod, notes: form.notes,
       })
       toast.success('Mensualidad creada correctamente')
-      onRefresh()
-      onClose()
+      onRefresh(); onClose()
       setForm({ student: '', month: '', amount: '', dueDate: '', paymentMethod: 'tarjeta', notes: '' })
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Error al crear pago')
-    } finally {
-      setLoading(false)
-    }
+    } finally { setLoading(false) }
   }
 
   return (
@@ -507,7 +545,7 @@ function CreatePaymentModal({ open, onClose, onRefresh }) {
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="label">Mes (YYYY-MM) *</label>
+            <label className="label">Mes *</label>
             <input type="month" className="input" value={form.month} onChange={set('month')} required />
           </div>
           <div>

@@ -10,6 +10,10 @@ export const authService = {
     const res = await api.post('/auth/register', payload)
     return res.data
   },
+  switchProfile: async (profileId) => {
+    const res = await api.put('/auth/switch-profile', { profileId })
+    return res.data
+  },
 }
 
 // ─── STUDENTS ────────────────────────────────────────────────────────────────
@@ -95,6 +99,18 @@ export const paymentService = {
   },
   markAsPaid: async (paymentId, payload = {}) => {
     const res = await api.put(`/payments/${paymentId}/paid`, payload)
+    return res.data
+  },
+  generateMonthly: async (params = {}) => {
+    const res = await api.post('/payments/generate-monthly', params)
+    return res.data
+  },
+  updateMonthlyAmounts: async (params = {}) => {
+    const res = await api.post('/payments/update-amounts', params)
+    return res.data
+  },
+  delete: async (id) => {
+    const res = await api.delete(`/payments/${id}`)
     return res.data
   },
 }

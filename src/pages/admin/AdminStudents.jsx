@@ -210,6 +210,7 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
       cinturonActual:   s.cinturonActual ?? 'blanco',
       arteMarcial:      s.arteMarcial ?? 'taekwondo',
       categoria:        s.categoria ?? 'adulto',
+      cuotaMensual:     s.cuotaMensual ?? 0,
       telefono:         s.telefono ?? '',
       contactoEmergencia: s.contactoEmergencia ?? '',
       direccion:        s.direccion ?? '',
@@ -299,6 +300,10 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
               </select>
             </div>
             <div>
+              <label className="label">Cuota mensual (€)</label>
+              <input type="number" step="0.01" min="0" className="input" value={form.cuotaMensual} onChange={set('cuotaMensual')} placeholder="0.00" />
+            </div>
+            <div>
               <label className="label">Próximo examen</label>
               <input type="date" className="input" value={form.fechaProximoExamen} onChange={set('fechaProximoExamen')} />
             </div>
@@ -366,6 +371,7 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
         ) : (
           <div className="grid grid-cols-2 gap-y-4 gap-x-8 text-sm">
             <Info label="Fecha de nacimiento" value={fmtDate(localStudent?.fechaNacimiento)} />
+            <Info label="Cuota mensual" value={localStudent?.cuotaMensual ? `${localStudent.cuotaMensual} €` : '—'} />
             <Info label="Teléfono"  value={localStudent?.telefono} />
             <Info label="Dirección" value={localStudent?.direccion} />
             <Info label="Contacto emergencia" value={localStudent?.contactoEmergencia} />
