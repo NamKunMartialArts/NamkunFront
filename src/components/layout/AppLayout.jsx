@@ -86,8 +86,10 @@ export default function AppLayout() {
     </aside>
   )
 
+  const isDemo = typeof window !== 'undefined' && window.location.hostname.includes('demo')
+
   return (
-    <div className="flex h-screen overflow-hidden bg-dojo-black">
+    <div className={`flex h-screen overflow-hidden bg-dojo-black ${isDemo ? 'pt-9' : ''}`}>
       <Sidebar />
       {mobileOpen && <Sidebar mobile />}
       <div className="flex-1 flex flex-col overflow-hidden">

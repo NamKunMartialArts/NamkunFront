@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ProtectedRoute, RoleRoute } from './components/layout/ProtectedRoute'
 import AppLayout from './components/layout/AppLayout'
+import DemoBanner from './components/layout/DemoBanner'
 
 // Auth pages
 import LoginPage    from './pages/auth/LoginPage'
@@ -74,6 +75,7 @@ export default function App() {
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
         <AppRoutes />
+        <DemoBanner />
         <Toaster
           position="bottom-right"
           toastOptions={{
