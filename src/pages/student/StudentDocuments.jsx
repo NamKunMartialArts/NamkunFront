@@ -8,7 +8,8 @@ import toast from 'react-hot-toast'
 const CATEGORIES = [
   { key: 'reglamento', label: 'Reglamentos' },
   { key: 'normas', label: 'Normas Internas' },
-  { key: 'programa_examen', label: 'Programas de Examen' },
+  { key: 'programa_taekwondo', label: 'Programas de Taekwondo' },
+  { key: 'programa_hapkido', label: 'Programas de Hapkido' },
   { key: 'circular',   label: 'Circulares'   },
   { key: 'otro',       label: 'Otro'       },
 ]
