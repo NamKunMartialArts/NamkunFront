@@ -9,16 +9,20 @@ import LoginPage    from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 
 // Admin pages
-import AdminDashboard from './pages/admin/AdminDashboard'
-import AdminStudents  from './pages/admin/AdminStudents'
-import AdminPayments  from './pages/admin/AdminPayments'
-import AdminEvents    from './pages/admin/AdminEvents'
+import AdminDashboard  from './pages/admin/AdminDashboard'
+import AdminStudents   from './pages/admin/AdminStudents'
+import AdminPayments   from './pages/admin/AdminPayments'
+import AdminEvents     from './pages/admin/AdminEvents'
+import AdminDocuments  from './pages/admin/AdminDocuments'
+import AdminVideos     from './pages/admin/AdminVideos'
 
 // Student pages
-import StudentDashboard from './pages/student/StudentDashboard'
-import StudentProfile   from './pages/student/StudentProfile'
-import StudentPayments  from './pages/student/StudentPayments'
-import StudentEvents    from './pages/student/StudentEvents'
+import StudentDashboard  from './pages/student/StudentDashboard'
+import StudentProfile    from './pages/student/StudentProfile'
+import StudentPayments   from './pages/student/StudentPayments'
+import StudentEvents     from './pages/student/StudentEvents'
+import StudentDocuments  from './pages/student/StudentDocuments'
+import StudentVideos    from './pages/student/StudentVideos'
 
 function RootRedirect() {
   const { user, loading } = useAuth()
@@ -38,20 +42,24 @@ function AppRoutes() {
       {/* Admin routes */}
       <Route element={<RoleRoute role="admin" />}>
         <Route element={<AppLayout />}>
-          <Route path="/admin"           element={<AdminDashboard />} />
-          <Route path="/admin/students"  element={<AdminStudents />} />
-          <Route path="/admin/payments"  element={<AdminPayments />} />
-          <Route path="/admin/events"    element={<AdminEvents />} />
+          <Route path="/admin"                element={<AdminDashboard />} />
+          <Route path="/admin/students"       element={<AdminStudents />} />
+          <Route path="/admin/payments"       element={<AdminPayments />} />
+          <Route path="/admin/events"         element={<AdminEvents />} />
+          <Route path="/admin/documents"      element={<AdminDocuments />} />
+          <Route path="/admin/videos"         element={<AdminVideos />} />
         </Route>
       </Route>
 
       {/* Student routes */}
       <Route element={<RoleRoute role="student" />}>
         <Route element={<AppLayout />}>
-          <Route path="/student"          element={<StudentDashboard />} />
-          <Route path="/student/profile"  element={<StudentProfile />} />
-          <Route path="/student/payments" element={<StudentPayments />} />
-          <Route path="/student/events"   element={<StudentEvents />} />
+          <Route path="/student"              element={<StudentDashboard />} />
+          <Route path="/student/profile"      element={<StudentProfile />} />
+          <Route path="/student/payments"     element={<StudentPayments />} />
+          <Route path="/student/events"       element={<StudentEvents />} />
+          <Route path="/student/documents"    element={<StudentDocuments />} />
+          <Route path="/student/videos"       element={<StudentVideos />} />
         </Route>
       </Route>
 
