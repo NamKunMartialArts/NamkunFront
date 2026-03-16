@@ -10,6 +10,7 @@ const CATEGORIES = [
   { key: 'normas', label: 'Normas Internas' },
   { key: 'programa_taekwondo', label: 'Programas de Taekwondo' },
   { key: 'programa_hapkido', label: 'Programas de Hapkido' },
+  { key: 'programa_muaythai', label: 'Programas de Taekwondo' },
   { key: 'circular',   label: 'Circulares'   },
   { key: 'otro',       label: 'Otro'       },
 ]
