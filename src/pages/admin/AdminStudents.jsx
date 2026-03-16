@@ -122,7 +122,7 @@ export default function AdminStudents() {
                       <span className="text-sm">{getMartialArtLabel(s.arteMarcial)}</span>
                     </td>
                     <td className="table-cell hidden lg:table-cell">
-                      <BeltBadge cinturon={s.cinturonActual} />
+                      {s.arteMarcial !== 'muay-thai' && <BeltBadge cinturon={s.cinturonActual} />}
                     </td>
                     <td className="table-cell hidden lg:table-cell capitalize text-sm">
                       {s.categoria}
@@ -210,10 +210,11 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
       cinturonActual:   s.cinturonActual ?? 'blanco',
       arteMarcial:      s.arteMarcial ?? 'taekwondo',
       categoria:        s.categoria ?? 'adulto',
-      cuotaMensual:     s.cuotaMensual ?? 0,
       telefono:         s.telefono ?? '',
       contactoEmergencia: s.contactoEmergencia ?? '',
       direccion:        s.direccion ?? '',
+      cuotaMensual:     s.cuotaMensual ?? '',
+      descripcionPago:  s.descripcionPago ?? '', // AÑADIDO
       fechaProximoExamen: s.fechaProximoExamen
         ? new Date(s.fechaProximoExamen).toISOString().split('T')[0]
         : '',
@@ -270,7 +271,7 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
             <h3 className="font-display text-2xl text-dojo-white">{localStudent?.fullName}</h3>
             <p className="text-dojo-text/50 text-sm font-mono">{localStudent?.user?.email}</p>
             <div className="flex items-center gap-2 mt-2">
-              <BeltBadge cinturon={localStudent?.cinturonActual} />
+              {localStudent?.arteMarcial !== 'muay-thai' && <BeltBadge cinturon={localStudent?.cinturonActual} />}
               <span className="badge badge-gray capitalize">{localStudent?.arteMarcial}</span>
               <span className="badge badge-gray capitalize">{localStudent?.categoria}</span>
             </div>
@@ -293,20 +294,20 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
                 {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
             </div>
-            <div>
-              <label className="label">Cinturón actual</label>
-              <select className="input" value={form.cinturonActual} onChange={set('cinturonActual')}>
-                {BELT_ORDER.map(b => <option key={b} value={b}>{BELT_LABELS[b]}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">Cuota mensual (€)</label>
-              <input type="number" step="0.01" min="0" className="input" value={form.cuotaMensual} onChange={set('cuotaMensual')} placeholder="0.00" />
-            </div>
-            <div>
-              <label className="label">Próximo examen</label>
-              <input type="date" className="input" value={form.fechaProximoExamen} onChange={set('fechaProximoExamen')} />
-            </div>
+            {form.arteMarcial !== 'muay-thai' && (
+              <div>
+                <label className="label">Cinturón actual</label>
+                <select className="input" value={form.cinturonActual} onChange={set('cinturonActual')}>
+                  {BELT_ORDER.map(b => <option key={b} value={b}>{BELT_LABELS[b]}</option>)}
+                </select>
+              </div>
+            )}
+            {form.arteMarcial !== 'muay-thai' && (
+              <div>
+                <label className="label">Próximo examen</label>
+                <input type="date" className="input" value={form.fechaProximoExamen} onChange={set('fechaProximoExamen')} />
+              </div>
+            )}
             <div>
               <label className="label">Teléfono</label>
               <input type="text" className="input" value={form.telefono} onChange={set('telefono')} />
@@ -318,6 +319,34 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
             <div className="col-span-2">
               <label className="label">Dirección</label>
               <input type="text" className="input" value={form.direccion} onChange={set('direccion')} />
+            </div>
+            
+            {/* Campos de pago */}
+            <div>
+              <label className="label">Cuota mensual (€)</label>
+              <input 
+                type="number" 
+                min="0" 
+                step="0.01" 
+                className="input" 
+                value={form.cuotaMensual} 
+                onChange={set('cuotaMensual')} 
+                placeholder="35.00"
+              />
+            </div>
+            
+            {/* AÑADIDO - Descripción del pago (textarea) */}
+            <div className="col-span-2">
+              <label className="label">Descripción del pago</label>
+              <textarea
+                className="input min-h-[80px] resize-y"
+                value={form.descripcionPago}
+                onChange={set('descripcionPago')}
+                placeholder="Ej: Paga en efectivo los días 1-5 de cada mes / Domiciliación bancaria / etc."
+              />
+              <p className="text-xs text-dojo-text/40 mt-1">
+                Información adicional sobre cómo realiza el pago el alumno
+              </p>
             </div>
 
             {/* Separador federación */}
@@ -371,9 +400,20 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
         ) : (
           <div className="grid grid-cols-2 gap-y-4 gap-x-8 text-sm">
             <Info label="Fecha de nacimiento" value={fmtDate(localStudent?.fechaNacimiento)} />
-            <Info label="Cuota mensual" value={localStudent?.cuotaMensual ? `${localStudent.cuotaMensual} €` : '—'} />
             <Info label="Teléfono"  value={localStudent?.telefono} />
             <Info label="Dirección" value={localStudent?.direccion} />
+            <Info label="Cuota mensual" value={localStudent?.cuotaMensual ? `${localStudent.cuotaMensual} €` : '—'} />
+            
+            {/* AÑADIDO - Descripción del pago en vista detalle */}
+            {localStudent?.descripcionPago && (
+              <div className="col-span-2">
+                <p className="label mb-0.5">Descripción del pago</p>
+                <p className="text-dojo-light bg-dojo-dark/30 p-3 rounded-lg italic">
+                  "{localStudent.descripcionPago}"
+                </p>
+              </div>
+            )}
+            
             <Info label="Contacto emergencia" value={localStudent?.contactoEmergencia} />
             <Info label="Federado" value={localStudent?.informacionFederacion?.federadoActual ? 'Sí' : 'No'} />
             {localStudent?.informacionFederacion?.federadoActual && (<>
@@ -490,7 +530,9 @@ function CreateStudentModal({ open, onClose, onRefresh }) {
   const [form, setForm] = useState({
     email: '', password: '', fullName: '', fechaNacimiento: '',
     arteMarcial: 'taekwondo', telefono: '',
-    contactoEmergencia: '', direccion: ''
+    contactoEmergencia: '', direccion: '',
+    cuotaMensual: '',
+    descripcionPago: '' // AÑADIDO
   })
   const [loading, setLoading] = useState(false)
 
@@ -507,8 +549,11 @@ function CreateStudentModal({ open, onClose, onRefresh }) {
       toast.success('Alumno registrado correctamente')
       onRefresh()
       onClose()
-      setForm({ email: '', password: '', fullName: '', fechaNacimiento: '',
-                arteMarcial: 'taekwondo', telefono: '', contactoEmergencia: '', direccion: '' })
+      setForm({ 
+        email: '', password: '', fullName: '', fechaNacimiento: '',
+        arteMarcial: 'taekwondo', telefono: '', contactoEmergencia: '', 
+        direccion: '', cuotaMensual: '', descripcionPago: '' // AÑADIDO
+      })
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Error al registrar alumno')
     } finally {
@@ -553,6 +598,36 @@ function CreateStudentModal({ open, onClose, onRefresh }) {
           <label className="label">Dirección *</label>
           <input type="text" className="input" value={form.direccion} onChange={set('direccion')} required />
         </div>
+        
+        {/* Campo cuota mensual */}
+        <div>
+          <label className="label">Cuota mensual (€) *</label>
+          <input 
+            type="number" 
+            min="0" 
+            step="0.01" 
+            className="input" 
+            value={form.cuotaMensual} 
+            onChange={set('cuotaMensual')} 
+            required 
+            placeholder="35.00"
+          />
+        </div>
+        
+        {/* AÑADIDO - Descripción del pago */}
+        <div className="col-span-2">
+          <label className="label">Descripción del pago</label>
+          <textarea
+            className="input min-h-[80px] resize-y"
+            value={form.descripcionPago}
+            onChange={set('descripcionPago')}
+            placeholder="Ej: Paga en efectivo los días 1-5 de cada mes / Domiciliación bancaria / etc."
+          />
+          <p className="text-xs text-dojo-text/40 mt-1">
+            Información adicional sobre cómo realiza el pago el alumno
+          </p>
+        </div>
+        
         <div className="col-span-2 flex gap-3 justify-end pt-2">
           <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>
           <button type="submit" disabled={loading} className="btn-primary flex items-center gap-2">
