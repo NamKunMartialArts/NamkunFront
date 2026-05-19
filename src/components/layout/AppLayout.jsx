@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { NavLink, useNavigate, Outlet } from 'react-router-dom'
 import {
   LayoutDashboard, Users, CreditCard, Calendar, LogOut,
-  Menu, X, ChevronRight, Shield, User, FileText, Video
+  Menu, X, ChevronRight, User, FileText, Video
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { Avatar } from '../ui/index'
+import logo from '../../assets/logo.png'
 import toast from 'react-hot-toast'
 
 const adminLinks = [
@@ -44,9 +45,7 @@ export default function AppLayout() {
 
       <div className="flex items-center justify-between px-5 py-5 border-b border-dojo-border">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-dojo-red rounded-lg flex items-center justify-center glow-red">
-            <Shield size={16} className="text-white" />
-          </div>
+          <img src={logo} alt="Logo" className="w-8 h-8 object-contain" />
           <span className="font-display text-xl text-dojo-white tracking-widest">NamKunApp</span>
         </div>
         {mobile && <button onClick={() => setMobileOpen(false)} className="btn-ghost p-1.5"><X size={18} /></button>}
@@ -95,10 +94,8 @@ export default function AppLayout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-dojo-border bg-dojo-dark">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-dojo-red rounded flex items-center justify-center">
-              <Shield size={12} className="text-white" />
-            </div>
-            <span className="font-display text-lg text-dojo-white tracking-widest">DOJOAPP</span>
+            <img src={logo} alt="Logo" className="w-6 h-6 object-contain" />
+            <span className="font-display text-lg text-dojo-white tracking-widest">NamKunApp</span>
           </div>
           <button onClick={() => setMobileOpen(true)} className="btn-ghost p-1.5"><Menu size={20} /></button>
         </header>

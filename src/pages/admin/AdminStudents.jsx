@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Search, UserPlus, Trash2, Eye, Upload, X } from 'lucide-react'
+import { Search, UserPlus, Trash2, Eye, Upload, PauseCircle, PlayCircle } from 'lucide-react'
 import { studentService } from '../../services/index'
 import {
   Spinner, EmptyState, Avatar, BeltBadge, Modal, ConfirmDialog,
@@ -12,19 +12,20 @@ import {
 import toast from 'react-hot-toast'
 
 export default function AdminStudents() {
-  const [students, setStudents]   = useState([])
-  const [loading,  setLoading]    = useState(true)
-  const [query,    setQuery]      = useState('')
-  const [selected, setSelected]   = useState(null) // student detail modal
-  const [confirm,  setConfirm]    = useState(null) // deactivate confirm
-  const [creating, setCreating]   = useState(false) // register modal
-  const [photoStudent, setPhotoStudent] = useState(null) // photo upload modal
+  const [students, setStudents]         = useState([])
+  const [loading,  setLoading]          = useState(true)
+  const [query,    setQuery]            = useState('')
+  const [selected, setSelected]         = useState(null)
+  const [creating, setCreating]         = useState(false)
+  const [photoStudent, setPhotoStudent] = useState(null)
+  const [toggleConfirm, setToggleConfirm] = useState(null)
+  const [deleteConfirm, setDeleteConfirm] = useState(null)
 
   const load = useCallback(async () => {
     try {
       const data = await studentService.getAll()
       setStudents(Array.isArray(data) ? data : (data?.students ?? []))
-    } catch (err) {
+    } catch {
       toast.error('Error cargando alumnos')
     } finally {
       setLoading(false)
@@ -36,33 +37,41 @@ export default function AdminStudents() {
   async function handleSearch(e) {
     const q = e.target.value
     setQuery(q)
-    if (q.length < 2) {
-      if (q.length === 0) load()
-      return
-    }
+    if (q.length < 2) { if (q.length === 0) load(); return }
     try {
       const data = await studentService.search(q)
       setStudents(Array.isArray(data) ? data : (data?.students ?? []))
     } catch { /* no-op */ }
   }
 
-  async function handleDeactivate(id) {
+  async function handleToggleActive(student) {
     try {
-      await studentService.deactivate(id)
-      toast.success('Alumno desactivado')
+      await studentService.toggleActive(student._id)
+      toast.success(student.activo ? 'Alumno desactivado' : 'Alumno activado')
       load()
     } catch {
-      toast.error('Error al desactivar alumno')
+      toast.error('Error al cambiar estado del alumno')
     }
   }
 
-  const filtered = students // already filtered by backend search
+  async function handleDelete(id) {
+    try {
+      await studentService.deactivate(id)
+      toast.success('Alumno eliminado definitivamente')
+      load()
+    } catch {
+      toast.error('Error al eliminar alumno')
+    }
+  }
+
+  const activos   = students.filter(s => s.activo !== false)
+  const inactivos = students.filter(s => s.activo === false)
 
   return (
     <div className="space-y-6 slide-up">
       <SectionHeader
         title="Alumnos"
-        subtitle={`${students.length} alumnos registrados`}
+        subtitle={`${activos.length} activos · ${inactivos.length} inactivos`}
         action={
           <button onClick={() => setCreating(true)} className="btn-primary flex items-center gap-2">
             <UserPlus size={15} />
@@ -71,27 +80,18 @@ export default function AdminStudents() {
         }
       />
 
-      {/* Search */}
       <div className="relative max-w-md">
         <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-dojo-text/30" />
-        <input
-          type="text"
-          className="input pl-10"
-          placeholder="Buscar por nombre, email..."
-          value={query}
-          onChange={handleSearch}
-        />
+        <input type="text" className="input pl-10" placeholder="Buscar por nombre, email..."
+          value={query} onChange={handleSearch} />
       </div>
 
-      {/* Table */}
       <div className="card overflow-hidden">
         {loading ? (
           <div className="p-6 space-y-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
+            {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
           </div>
-        ) : filtered.length === 0 ? (
+        ) : students.length === 0 ? (
           <EmptyState icon={Search} title="Sin alumnos" description="No se encontraron resultados" />
         ) : (
           <div className="overflow-x-auto">
@@ -102,60 +102,35 @@ export default function AdminStudents() {
                   <th className="table-header hidden md:table-cell">Disciplina</th>
                   <th className="table-header hidden lg:table-cell">Cinturón</th>
                   <th className="table-header hidden lg:table-cell">Categoría</th>
-                  <th className="table-header hidden xl:table-cell">Registro</th>
+                  <th className="table-header hidden xl:table-cell">Estado</th>
                   <th className="table-header text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((s) => (
-                  <tr key={s._id} className="table-row">
-                    <td className="table-cell">
-                      <div className="flex items-center gap-3">
-                        <Avatar src={s.foto} name={s.fullName} size="sm" />
-                        <div>
-                          <p className="text-dojo-light font-500 text-sm">{s.fullName}</p>
-                          <p className="text-dojo-text/40 text-xs font-mono">{s.user?.email ?? '—'}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="table-cell hidden md:table-cell">
-                      <span className="text-sm">{getMartialArtLabel(s.arteMarcial)}</span>
-                    </td>
-                    <td className="table-cell hidden lg:table-cell">
-                      {s.arteMarcial !== 'muay-thai' && <BeltBadge cinturon={s.cinturonActual} />}
-                    </td>
-                    <td className="table-cell hidden lg:table-cell capitalize text-sm">
-                      {s.categoria}
-                    </td>
-                    <td className="table-cell hidden xl:table-cell text-xs font-mono text-dojo-text/50">
-                      {fmtDate(s.fechaRegistro ?? s.createdAt)}
-                    </td>
-                    <td className="table-cell text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => setPhotoStudent(s)}
-                          className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-gold"
-                          title="Foto"
-                        >
-                          <Upload size={14} />
-                        </button>
-                        <button
-                          onClick={() => setSelected(s)}
-                          className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-light"
-                          title="Ver detalle"
-                        >
-                          <Eye size={14} />
-                        </button>
-                        <button
-                          onClick={() => setConfirm(s)}
-                          className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-red"
-                          title="Desactivar"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+                {activos.map((s) => (
+                  <StudentRow key={s._id} s={s}
+                    onPhoto={() => setPhotoStudent(s)}
+                    onDetail={() => setSelected(s)}
+                    onToggle={() => setToggleConfirm({ student: s, action: 'deactivate' })}
+                    onDelete={() => setDeleteConfirm(s)}
+                  />
+                ))}
+                {inactivos.length > 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-2 bg-dojo-dark/30 border-y border-dojo-border">
+                      <span className="text-xs text-dojo-text/40 font-mono uppercase tracking-wider">
+                        Alumnos inactivos ({inactivos.length})
+                      </span>
                     </td>
                   </tr>
+                )}
+                {inactivos.map((s) => (
+                  <StudentRow key={s._id} s={s} inactive
+                    onPhoto={() => setPhotoStudent(s)}
+                    onDetail={() => setSelected(s)}
+                    onToggle={() => setToggleConfirm({ student: s, action: 'activate' })}
+                    onDelete={() => setDeleteConfirm(s)}
+                  />
                 ))}
               </tbody>
             </table>
@@ -163,34 +138,92 @@ export default function AdminStudents() {
         )}
       </div>
 
-      {/* Detail modal */}
       <StudentDetailModal student={selected} onClose={() => setSelected(null)} onRefresh={load} />
+      <PhotoUploadModal student={photoStudent} onClose={() => setPhotoStudent(null)} onRefresh={load} />
 
-      {/* Photo upload modal */}
-      <PhotoUploadModal
-        student={photoStudent}
-        onClose={() => setPhotoStudent(null)}
-        onRefresh={load}
+      <ConfirmDialog
+        open={!!toggleConfirm}
+        onClose={() => setToggleConfirm(null)}
+        onConfirm={() => { handleToggleActive(toggleConfirm.student); setToggleConfirm(null) }}
+        title={toggleConfirm?.action === 'deactivate' ? 'Desactivar alumno' : 'Reactivar alumno'}
+        description={
+          toggleConfirm?.action === 'deactivate'
+            ? `¿Deseas marcar a ${toggleConfirm?.student?.fullName} como inactivo? Podrá seguir accediendo a su perfil.`
+            : `¿Deseas reactivar a ${toggleConfirm?.student?.fullName}?`
+        }
+        confirmLabel={toggleConfirm?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
+        variant={toggleConfirm?.action === 'deactivate' ? 'danger' : 'default'}
       />
 
-      {/* Confirm deactivate */}
       <ConfirmDialog
-        open={!!confirm}
-        onClose={() => setConfirm(null)}
-        onConfirm={() => handleDeactivate(confirm?._id)}
-        title="Desactivar alumno"
-        description={`¿Deseas desactivar a ${confirm?.fullName}? El alumno perderá acceso al sistema.`}
-        confirmLabel="Desactivar"
+        open={!!deleteConfirm}
+        onClose={() => setDeleteConfirm(null)}
+        onConfirm={() => { handleDelete(deleteConfirm?._id); setDeleteConfirm(null) }}
+        title="Eliminar alumno definitivamente"
+        description={`¿Eliminar a ${deleteConfirm?.fullName} de forma permanente? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
         variant="danger"
       />
 
-      {/* Create student modal */}
-      <CreateStudentModal
-        open={creating}
-        onClose={() => setCreating(false)}
-        onRefresh={load}
-      />
+      <CreateStudentModal open={creating} onClose={() => setCreating(false)} onRefresh={load} />
     </div>
+  )
+}
+
+// ─── STUDENT ROW ─────────────────────────────────────────────────────────────
+function StudentRow({ s, inactive, onPhoto, onDetail, onToggle, onDelete }) {
+  const diasInactivo = s.fechaInactivo
+    ? Math.floor((new Date() - new Date(s.fechaInactivo)) / (1000 * 60 * 60 * 24))
+    : null
+
+  return (
+    <tr className={inactive ? 'table-row opacity-45 grayscale' : 'table-row'}>
+      <td className="table-cell">
+        <div className="flex items-center gap-3">
+          <Avatar src={s.foto} name={s.fullName} size="sm" />
+          <div>
+            <p className="text-dojo-light font-500 text-sm">{s.fullName}</p>
+            <p className="text-dojo-text/40 text-xs font-mono">{s.user?.email ?? '—'}</p>
+          </div>
+        </div>
+      </td>
+      <td className="table-cell hidden md:table-cell">
+        <span className="text-sm">{getMartialArtLabel(s.arteMarcial)}</span>
+      </td>
+      <td className="table-cell hidden lg:table-cell">
+        {s.arteMarcial !== 'muay-thai' && <BeltBadge cinturon={s.cinturonActual} />}
+      </td>
+      <td className="table-cell hidden lg:table-cell capitalize text-sm">{s.categoria}</td>
+      <td className="table-cell hidden xl:table-cell text-xs font-mono text-dojo-text/50">
+        {inactive
+          ? <span className="text-dojo-red/60">
+              {diasInactivo !== null ? `Inactivo hace ${diasInactivo}d` : 'Inactivo'}
+            </span>
+          : <span className="text-green-500/70">Activo</span>
+        }
+      </td>
+      <td className="table-cell text-right">
+        <div className="flex items-center justify-end gap-2">
+          <button onClick={onPhoto}
+            className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-gold" title="Foto">
+            <Upload size={14} />
+          </button>
+          <button onClick={onDetail}
+            className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-light" title="Ver detalle">
+            <Eye size={14} />
+          </button>
+          <button onClick={onToggle}
+            className={`btn-ghost p-1.5 ${inactive ? 'text-green-500/50 hover:text-green-400' : 'text-dojo-text/40 hover:text-amber-400'}`}
+            title={inactive ? 'Reactivar' : 'Desactivar'}>
+            {inactive ? <PlayCircle size={14} /> : <PauseCircle size={14} />}
+          </button>
+          <button onClick={onDelete}
+            className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-red" title="Eliminar definitivamente">
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </td>
+    </tr>
   )
 }
 
@@ -201,9 +234,7 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
   const [saving,       setSaving]       = useState(false)
   const [localStudent, setLocalStudent] = useState(null)
 
-  useEffect(() => {
-    if (s) setLocalStudent(s)
-  }, [s])
+  useEffect(() => { if (s) setLocalStudent(s) }, [s])
 
   useEffect(() => {
     if (s) setForm({
@@ -214,17 +245,15 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
       contactoEmergencia: s.contactoEmergencia ?? '',
       direccion:        s.direccion ?? '',
       cuotaMensual:     s.cuotaMensual ?? '',
-      descripcionPago:  s.descripcionPago ?? '', // AÑADIDO
+      descripcionPago:  s.descripcionPago ?? '',
       fechaProximoExamen: s.fechaProximoExamen
-        ? new Date(s.fechaProximoExamen).toISOString().split('T')[0]
-        : '',
+        ? new Date(s.fechaProximoExamen).toISOString().split('T')[0] : '',
       federadoActual:          s.informacionFederacion?.federadoActual ?? false,
       nombreFederacion:        s.informacionFederacion?.nombreFederacion ?? '',
       numeroLicencia:          s.informacionFederacion?.numeroLicencia ?? '',
       tipoLicencia:            s.informacionFederacion?.tipoLicencia ?? 'competencia',
       fechaVencimientoLicencia: s.informacionFederacion?.fechaVencimientoLicencia
-        ? new Date(s.informacionFederacion.fechaVencimientoLicencia).toISOString().split('T')[0]
-        : '',
+        ? new Date(s.informacionFederacion.fechaVencimientoLicencia).toISOString().split('T')[0] : '',
     })
   }, [s])
 
@@ -236,15 +265,13 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
       const payload = {
         ...rest,
         informacionFederacion: {
-          federadoActual,
-          nombreFederacion,
-          numeroLicencia:           numeroLicencia || undefined,
+          federadoActual, nombreFederacion,
+          numeroLicencia: numeroLicencia || undefined,
           tipoLicencia,
           fechaVencimientoLicencia: fechaVencimientoLicencia || null,
         }
       }
       const updated = await studentService.update(localStudent._id, payload)
-      // Actualizar localStudent para reflejar cambios en la vista inmediatamente
       setLocalStudent(updated?.student ?? { ...localStudent, ...payload,
         informacionFederacion: payload.informacionFederacion })
       toast.success('Alumno actualizado')
@@ -258,17 +285,20 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
   }
 
   if (!s) return null
-
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
 
   return (
     <Modal open={!!s} onClose={onClose} title="Ficha del Alumno" size="lg">
       <div className="space-y-6">
-        {/* Header */}
         <div className="flex items-center gap-4">
           <Avatar src={localStudent?.foto} name={localStudent?.fullName} size="xl" />
           <div>
-            <h3 className="font-display text-2xl text-dojo-white">{localStudent?.fullName}</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="font-display text-2xl text-dojo-white">{localStudent?.fullName}</h3>
+              {localStudent?.activo === false && (
+                <span className="badge badge-gray text-dojo-red/70 text-xs">Inactivo</span>
+              )}
+            </div>
             <p className="text-dojo-text/50 text-sm font-mono">{localStudent?.user?.email}</p>
             <div className="flex items-center gap-2 mt-2">
               {localStudent?.arteMarcial !== 'muay-thai' && <BeltBadge cinturon={localStudent?.cinturonActual} />}
@@ -294,20 +324,18 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
                 {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
             </div>
-            {form.arteMarcial !== 'muay-thai' && (
+            {form.arteMarcial !== 'muay-thai' && (<>
               <div>
                 <label className="label">Cinturón actual</label>
                 <select className="input" value={form.cinturonActual} onChange={set('cinturonActual')}>
                   {BELT_ORDER.map(b => <option key={b} value={b}>{BELT_LABELS[b]}</option>)}
                 </select>
               </div>
-            )}
-            {form.arteMarcial !== 'muay-thai' && (
               <div>
                 <label className="label">Próximo examen</label>
                 <input type="date" className="input" value={form.fechaProximoExamen} onChange={set('fechaProximoExamen')} />
               </div>
-            )}
+            </>)}
             <div>
               <label className="label">Teléfono</label>
               <input type="text" className="input" value={form.telefono} onChange={set('telefono')} />
@@ -320,61 +348,34 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
               <label className="label">Dirección</label>
               <input type="text" className="input" value={form.direccion} onChange={set('direccion')} />
             </div>
-            
-            {/* Campos de pago */}
             <div>
               <label className="label">Cuota mensual (€)</label>
-              <input 
-                type="number" 
-                min="0" 
-                step="0.01" 
-                className="input" 
-                value={form.cuotaMensual} 
-                onChange={set('cuotaMensual')} 
-                placeholder="35.00"
-              />
+              <input type="number" min="0" step="0.01" className="input"
+                value={form.cuotaMensual} onChange={set('cuotaMensual')} placeholder="35.00" />
             </div>
-            
-            {/* AÑADIDO - Descripción del pago (textarea) */}
             <div className="col-span-2">
               <label className="label">Descripción del pago</label>
-              <textarea
-                className="input min-h-[80px] resize-y"
-                value={form.descripcionPago}
-                onChange={set('descripcionPago')}
-                placeholder="Ej: Paga en efectivo los días 1-5 de cada mes / Domiciliación bancaria / etc."
-              />
-              <p className="text-xs text-dojo-text/40 mt-1">
-                Información adicional sobre cómo realiza el pago el alumno
-              </p>
+              <textarea className="input min-h-[80px] resize-y"
+                value={form.descripcionPago} onChange={set('descripcionPago')}
+                placeholder="Ej: Paga en efectivo los días 1-5 de cada mes" />
             </div>
-
-            {/* Separador federación */}
             <div className="col-span-2 pt-2">
               <p className="label text-dojo-gold/70">Información federativa</p>
             </div>
-
             <div className="col-span-2 flex items-center gap-3">
-              <input
-                type="checkbox"
-                id="federado"
-                checked={form.federadoActual}
+              <input type="checkbox" id="federado" checked={form.federadoActual}
                 onChange={(e) => setForm({ ...form, federadoActual: e.target.checked })}
-                className="w-4 h-4 accent-dojo-red"
-              />
-              <label htmlFor="federado" className="text-sm text-dojo-text cursor-pointer">
-                Alumno federado
-              </label>
+                className="w-4 h-4 accent-dojo-red" />
+              <label htmlFor="federado" className="text-sm text-dojo-text cursor-pointer">Alumno federado</label>
             </div>
-
             {form.federadoActual && (<>
               <div>
                 <label className="label">Federación</label>
-                <input type="text" className="input" value={form.nombreFederacion} onChange={set('nombreFederacion')} placeholder="Nombre de la federación" />
+                <input type="text" className="input" value={form.nombreFederacion} onChange={set('nombreFederacion')} />
               </div>
               <div>
                 <label className="label">Nº de licencia</label>
-                <input type="text" className="input" value={form.numeroLicencia} onChange={set('numeroLicencia')} placeholder="Número de licencia" />
+                <input type="text" className="input" value={form.numeroLicencia} onChange={set('numeroLicencia')} />
               </div>
               <div>
                 <label className="label">Tipo de licencia</label>
@@ -400,21 +401,21 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
         ) : (
           <div className="grid grid-cols-2 gap-y-4 gap-x-8 text-sm">
             <Info label="Fecha de nacimiento" value={fmtDate(localStudent?.fechaNacimiento)} />
-            <Info label="Teléfono"  value={localStudent?.telefono} />
+            <Info label="Teléfono" value={localStudent?.telefono} />
             <Info label="Dirección" value={localStudent?.direccion} />
             <Info label="Cuota mensual" value={localStudent?.cuotaMensual ? `${localStudent.cuotaMensual} €` : '—'} />
-            
-            {/* AÑADIDO - Descripción del pago en vista detalle */}
             {localStudent?.descripcionPago && (
               <div className="col-span-2">
                 <p className="label mb-0.5">Descripción del pago</p>
-                <p className="text-dojo-light bg-dojo-dark/30 p-3 rounded-lg italic">
-                  "{localStudent.descripcionPago}"
-                </p>
+                <p className="text-dojo-light bg-dojo-dark/30 p-3 rounded-lg italic">"{localStudent.descripcionPago}"</p>
               </div>
             )}
-            
             <Info label="Contacto emergencia" value={localStudent?.contactoEmergencia} />
+            <Info label="Estado" value={
+              localStudent?.activo === false
+                ? `Inactivo${localStudent.fechaInactivo ? ` desde ${fmtDate(localStudent.fechaInactivo)}` : ''}`
+                : 'Activo'
+            } />
             <Info label="Federado" value={localStudent?.informacionFederacion?.federadoActual ? 'Sí' : 'No'} />
             {localStudent?.informacionFederacion?.federadoActual && (<>
               {localStudent?.informacionFederacion?.nombreFederacion && (
@@ -473,13 +474,9 @@ function PhotoUploadModal({ student, onClose, onRefresh }) {
     try {
       await studentService.uploadPhoto(student._id, file)
       toast.success('Foto actualizada')
-      onRefresh()
-      onClose()
-    } catch {
-      toast.error('Error al subir la foto')
-    } finally {
-      setLoading(false)
-    }
+      onRefresh(); onClose()
+    } catch { toast.error('Error al subir la foto') }
+    finally { setLoading(false) }
   }
 
   async function deletePhoto() {
@@ -487,31 +484,24 @@ function PhotoUploadModal({ student, onClose, onRefresh }) {
     try {
       await studentService.deletePhoto(student._id)
       toast.success('Foto eliminada')
-      onRefresh()
-      onClose()
-    } catch {
-      toast.error('Error al eliminar la foto')
-    } finally {
-      setLoading(false)
-    }
+      onRefresh(); onClose()
+    } catch { toast.error('Error al eliminar la foto') }
+    finally { setLoading(false) }
   }
 
   if (!student) return null
-
   return (
     <Modal open={!!student} onClose={onClose} title="Foto del alumno" size="sm">
       <div className="flex flex-col items-center gap-5">
         <Avatar src={preview ?? student.foto} name={student.fullName} size="2xl" />
         <div className="w-full space-y-3">
           <label className="btn-secondary w-full flex items-center justify-center gap-2 cursor-pointer">
-            <Upload size={15} />
-            Seleccionar foto
+            <Upload size={15} /> Seleccionar foto
             <input type="file" accept="image/*" className="hidden" onChange={handleFile} />
           </label>
           {file && (
             <button onClick={upload} disabled={loading} className="btn-primary w-full flex items-center justify-center gap-2">
-              {loading && <Spinner size="sm" />}
-              Subir foto
+              {loading && <Spinner size="sm" />} Subir foto
             </button>
           )}
           {student.foto && !file && (
@@ -531,34 +521,26 @@ function CreateStudentModal({ open, onClose, onRefresh }) {
     email: '', password: '', fullName: '', fechaNacimiento: '',
     arteMarcial: 'taekwondo', telefono: '',
     contactoEmergencia: '', direccion: '',
-    cuotaMensual: '',
-    descripcionPago: '' // AÑADIDO
+    cuotaMensual: '', descripcionPago: ''
   })
   const [loading, setLoading] = useState(false)
-
   const set = (f) => (e) => setForm({ ...form, [f]: e.target.value })
 
   async function submit(e) {
     e.preventDefault()
     setLoading(true)
     try {
-      // authController.registerUser crea User + Student en una sola llamada
       await import('../../services/api').then(({ default: api }) =>
         api.post('/auth/register', form)
       )
       toast.success('Alumno registrado correctamente')
-      onRefresh()
-      onClose()
-      setForm({ 
-        email: '', password: '', fullName: '', fechaNacimiento: '',
-        arteMarcial: 'taekwondo', telefono: '', contactoEmergencia: '', 
-        direccion: '', cuotaMensual: '', descripcionPago: '' // AÑADIDO
-      })
+      onRefresh(); onClose()
+      setForm({ email: '', password: '', fullName: '', fechaNacimiento: '',
+        arteMarcial: 'taekwondo', telefono: '', contactoEmergencia: '',
+        direccion: '', cuotaMensual: '', descripcionPago: '' })
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Error al registrar alumno')
-    } finally {
-      setLoading(false)
-    }
+    } finally { setLoading(false) }
   }
 
   return (
@@ -598,36 +580,17 @@ function CreateStudentModal({ open, onClose, onRefresh }) {
           <label className="label">Dirección *</label>
           <input type="text" className="input" value={form.direccion} onChange={set('direccion')} required />
         </div>
-        
-        {/* Campo cuota mensual */}
         <div>
           <label className="label">Cuota mensual (€) *</label>
-          <input 
-            type="number" 
-            min="0" 
-            step="0.01" 
-            className="input" 
-            value={form.cuotaMensual} 
-            onChange={set('cuotaMensual')} 
-            required 
-            placeholder="35.00"
-          />
+          <input type="number" min="0" step="0.01" className="input"
+            value={form.cuotaMensual} onChange={set('cuotaMensual')} required placeholder="35.00" />
         </div>
-        
-        {/* AÑADIDO - Descripción del pago */}
         <div className="col-span-2">
           <label className="label">Descripción del pago</label>
-          <textarea
-            className="input min-h-[80px] resize-y"
-            value={form.descripcionPago}
+          <textarea className="input min-h-[80px] resize-y" value={form.descripcionPago}
             onChange={set('descripcionPago')}
-            placeholder="Ej: Paga en efectivo los días 1-5 de cada mes / Domiciliación bancaria / etc."
-          />
-          <p className="text-xs text-dojo-text/40 mt-1">
-            Información adicional sobre cómo realiza el pago el alumno
-          </p>
+            placeholder="Ej: Paga en efectivo los días 1-5 de cada mes" />
         </div>
-        
         <div className="col-span-2 flex gap-3 justify-end pt-2">
           <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>
           <button type="submit" disabled={loading} className="btn-primary flex items-center gap-2">

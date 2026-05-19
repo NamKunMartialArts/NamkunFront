@@ -61,6 +61,11 @@ export const studentService = {
     const res = await api.delete(`/students/${id}`)
     return res.data
   },
+
+  toggleActive: async (id) => {
+  const res = await api.put(`/students/${id}/toggle-active`)
+  return res.data
+},
   uploadPhoto: async (id, file) => {
     const form = new FormData()
     form.append('foto', file)
