@@ -50,7 +50,7 @@ export default function RegisterPage() {
           <div className="w-8 h-8 bg-dojo-red rounded-lg flex items-center justify-center glow-red">
             <Shield size={16} className="text-white" />
           </div>
-          <span className="font-display text-2xl text-dojo-white tracking-widest">DOJOAPP</span>
+          <span className="font-display text-2xl text-dojo-white tracking-widest">NamKunApp</span>
         </div>
 
         <div className="mb-8">

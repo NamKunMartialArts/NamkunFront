@@ -47,7 +47,7 @@ export default function AppLayout() {
           <div className="w-8 h-8 bg-dojo-red rounded-lg flex items-center justify-center glow-red">
             <Shield size={16} className="text-white" />
           </div>
-          <span className="font-display text-xl text-dojo-white tracking-widest">DOJOAPP</span>
+          <span className="font-display text-xl text-dojo-white tracking-widest">NamKunApp</span>
         </div>
         {mobile && <button onClick={() => setMobileOpen(false)} className="btn-ghost p-1.5"><X size={18} /></button>}
       </div>

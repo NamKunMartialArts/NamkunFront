@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Shield, Eye, EyeOff, Lock, Mail, ChevronRight, User } from 'lucide-react'
+import { Shield, Eye, EyeOff, Lock, Mail, ChevronRight, User, Globe } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { InlineAlert, Spinner, BeltBadge, Avatar } from '../../components/ui/index'
 import { getMartialArtLabel } from '../../utils/helpers'
@@ -13,7 +13,6 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading]   = useState(false)
   const [error, setError]       = useState('')
-  // Selector de perfil
   const [profiles,      setProfiles]      = useState([])
   const [loggedUser,    setLoggedUser]    = useState(null)
   const [showSelector,  setShowSelector]  = useState(false)
@@ -26,9 +25,7 @@ export default function LoginPage() {
     try {
       const user = await login(form.email, form.password)
 
-      // Si es estudiante con más de un perfil, mostrar selector
       if (user.role === 'student' && user.profileCount > 1) {
-        // Recuperar perfiles del localStorage (los guardó AuthContext)
         const stored = JSON.parse(localStorage.getItem('dojo_profiles') || '[]')
         setProfiles(stored)
         setLoggedUser(user)
@@ -127,10 +124,10 @@ export default function LoginPage() {
             <Shield size={32} className="text-white" />
           </div>
           <h1 className="font-display text-7xl text-dojo-white leading-none tracking-wider mb-4">
-            DOJO<br /><span className="text-dojo-red">APP</span>
+            NamKun<br /><span className="text-dojo-red">APP</span>
           </h1>
           <p className="text-dojo-text/60 text-lg font-body max-w-xs leading-relaxed">
-            Sistema de gestión integral para tu gimnasio de artes marciales
+            Sistema de gestión integral para tu escuela de artes marciales
           </p>
           <div className="mt-12 space-y-4">
             {['Taekwondo', 'Hapkido', 'Muay Thai'].map(art => (
@@ -192,6 +189,16 @@ export default function LoginPage() {
               {loading ? <Spinner size="sm" /> : null}
               {loading ? 'Verificando...' : 'Entrar al sistema'}
             </button>
+
+            <a
+              href="https://tu-url-aqui.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-ghost w-full flex items-center justify-center gap-2 py-2.5"
+            >
+              <Globe size={15} />
+              Visita nuestra web
+            </a>
           </form>
 
           <p className="mt-6 text-center text-dojo-text/40 text-xs">
