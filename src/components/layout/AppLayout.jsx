@@ -6,7 +6,6 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { Avatar } from '../ui/index'
-import logo from '../../assets/logo.png'
 import toast from 'react-hot-toast'
 
 const adminLinks = [
@@ -41,14 +40,31 @@ export default function AppLayout() {
 
   const Sidebar = ({ mobile = false }) => (
     <aside className={`${mobile ? 'fixed inset-0 z-50' : 'hidden lg:flex'} flex-col bg-dojo-dark border-r border-dojo-border w-64 h-full`}>
-      {mobile && <div className="absolute inset-0 bg-black/60 backdrop-blur-sm -z-10" onClick={() => setMobileOpen(false)} />}
+      {mobile && (
+        <div
+          className="absolute inset-0 bg-black/60 backdrop-blur-sm -z-10"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
 
       <div className="flex items-center justify-between px-5 py-5 border-b border-dojo-border">
         <div className="flex items-center gap-3">
-          <img src={logo} alt="Logo" className="w-8 h-8 object-contain" />
-          <span className="font-display text-xl text-dojo-white tracking-widest">NamKunApp</span>
+          <div className="w-8 h-8 rounded-full bg-dojo-red flex items-center justify-center text-white font-bold">
+            N
+          </div>
+          <span className="font-display text-xl text-dojo-white tracking-widest">
+            NamKunApp
+          </span>
         </div>
-        {mobile && <button onClick={() => setMobileOpen(false)} className="btn-ghost p-1.5"><X size={18} /></button>}
+
+        {mobile && (
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="btn-ghost p-1.5"
+          >
+            <X size={18} />
+          </button>
+        )}
       </div>
 
       <div className="px-5 py-3 border-b border-dojo-border/50">
@@ -59,10 +75,17 @@ export default function AppLayout() {
 
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         <p className="label px-3 mb-3">Navegación</p>
+
         {links.map(({ to, icon: Icon, label }) => (
-          <NavLink key={to} to={to} end={to === '/admin' || to === '/student'}
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/admin' || to === '/student'}
             onClick={() => setMobileOpen(false)}
-            className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+            className={({ isActive }) =>
+              `sidebar-link ${isActive ? 'active' : ''}`
+            }
+          >
             <Icon size={16} />
             <span>{label}</span>
             <ChevronRight size={12} className="ml-auto opacity-30" />
@@ -73,32 +96,59 @@ export default function AppLayout() {
       <div className="px-4 py-4 border-t border-dojo-border">
         <div className="flex items-center gap-3 px-2 mb-3">
           <Avatar name={user?.email} size="sm" />
+
           <div className="flex-1 min-w-0">
-            <p className="text-dojo-light text-xs font-500 truncate">{user?.email}</p>
-            <p className="text-dojo-text/40 text-xs font-mono">{isAdmin ? 'Admin' : 'Alumno'}</p>
+            <p className="text-dojo-light text-xs font-500 truncate">
+              {user?.email}
+            </p>
+
+            <p className="text-dojo-text/40 text-xs font-mono">
+              {isAdmin ? 'Admin' : 'Alumno'}
+            </p>
           </div>
         </div>
-        <button onClick={handleLogout} className="w-full btn-ghost flex items-center gap-2 text-dojo-text/60 hover:text-dojo-red">
-          <LogOut size={14} /><span>Cerrar sesión</span>
+
+        <button
+          onClick={handleLogout}
+          className="w-full btn-ghost flex items-center gap-2 text-dojo-text/60 hover:text-dojo-red"
+        >
+          <LogOut size={14} />
+          <span>Cerrar sesión</span>
         </button>
       </div>
     </aside>
   )
 
-  const isDemo = typeof window !== 'undefined' && window.location.hostname.includes('demo')
+  const isDemo =
+    typeof window !== 'undefined' &&
+    window.location.hostname.includes('demo')
 
   return (
     <div className={`flex h-screen overflow-hidden bg-dojo-black ${isDemo ? 'pt-9' : ''}`}>
       <Sidebar />
+
       {mobileOpen && <Sidebar mobile />}
+
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-dojo-border bg-dojo-dark">
           <div className="flex items-center gap-2">
-            <img src={logo} alt="Logo" className="w-6 h-6 object-contain" />
-            <span className="font-display text-lg text-dojo-white tracking-widest">NamKunApp</span>
+            <div className="w-6 h-6 rounded-full bg-dojo-red flex items-center justify-center text-white text-xs font-bold">
+              N
+            </div>
+
+            <span className="font-display text-lg text-dojo-white tracking-widest">
+              NamKunApp
+            </span>
           </div>
-          <button onClick={() => setMobileOpen(true)} className="btn-ghost p-1.5"><Menu size={20} /></button>
+
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="btn-ghost p-1.5"
+          >
+            <Menu size={20} />
+          </button>
         </header>
+
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 lg:py-8 fade-in">
             <Outlet />
