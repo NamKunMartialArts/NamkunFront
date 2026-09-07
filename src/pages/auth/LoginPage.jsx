@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Shield, Eye, EyeOff, Lock, Mail, ChevronRight, User, Globe } from 'lucide-react'
+import { Eye, EyeOff, Lock, Mail, ChevronRight, User, Globe } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { InlineAlert, Spinner, BeltBadge, Avatar } from '../../components/ui/index'
 import { getMartialArtLabel } from '../../utils/helpers'
 import toast from 'react-hot-toast'
+import logoImage from '../../assets/logogrande.png'
 
 export default function LoginPage() {
   const { login, switchProfile } = useAuth()
@@ -63,10 +64,10 @@ export default function LoginPage() {
       <div className="min-h-screen bg-dojo-black flex items-center justify-center px-6">
         <div className="w-full max-w-md">
           <div className="flex items-center gap-3 mb-8">
-            <div className="w-8 h-8 bg-dojo-red rounded-lg flex items-center justify-center">
-              <Shield size={16} className="text-white" />
+            <div className="w-12 h-12 rounded-lg flex items-center justify-center">
+              <img src={logoImage} alt="Logo" className="w-12 h-12 object-contain" />
             </div>
-            <span className="font-display text-2xl text-dojo-white tracking-widest">DOJOAPP</span>
+            <span className="font-display text-2xl text-dojo-white tracking-widest">NamKunAPP</span>
           </div>
 
           <h2 className="font-display text-3xl text-dojo-white tracking-wide mb-2">¿Quién entrena hoy?</h2>
@@ -119,19 +120,21 @@ export default function LoginPage() {
         />
         <div className="absolute top-1/4 -left-20 w-96 h-96 rounded-full bg-dojo-red/10 blur-3xl" />
         <div className="absolute bottom-1/4 right-0 w-64 h-64 rounded-full bg-dojo-gold/5 blur-3xl" />
+        
+        {/* Logo sin contenedor rojo */}
         <div className="relative z-10 flex flex-col justify-center px-16">
-          <div className="w-16 h-16 bg-dojo-red rounded-2xl flex items-center justify-center glow-red mb-8">
-            <Shield size={32} className="text-white" />
+          <div className="flex justify-center mb-12">
+            <img src={logoImage} alt="Logo" className="w-64 h-64 object-contain" />
           </div>
-          <h1 className="font-display text-7xl text-dojo-white leading-none tracking-wider mb-4">
+          <h1 className="font-display text-7xl text-dojo-white leading-none tracking-wider mb-4 text-center">
             NamKun<br /><span className="text-dojo-red">APP</span>
           </h1>
-          <p className="text-dojo-text/60 text-lg font-body max-w-xs leading-relaxed">
+          <p className="text-dojo-text/60 text-lg font-body text-center max-w-xs mx-auto leading-relaxed">
             Sistema de gestión integral para tu escuela de artes marciales
           </p>
-          <div className="mt-12 space-y-4">
+          <div className="mt-12 flex justify-center space-x-6">
             {['Taekwondo', 'Hapkido', 'Muay Thai'].map(art => (
-              <div key={art} className="flex items-center gap-3">
+              <div key={art} className="flex items-center gap-2">
                 <div className="w-1.5 h-1.5 bg-dojo-red rounded-full" />
                 <span className="text-dojo-text/50 text-sm font-mono">{art}</span>
               </div>
@@ -144,10 +147,10 @@ export default function LoginPage() {
       <div className="flex-1 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-md">
           <div className="lg:hidden flex items-center gap-3 mb-10">
-            <div className="w-8 h-8 bg-dojo-red rounded-lg flex items-center justify-center">
-              <Shield size={16} className="text-white" />
+            <div className="rounded-lg flex items-center justify-center">
+              <img src={logoImage} alt="Logo" className="w-12 h-12 object-contain" />
             </div>
-            <span className="font-display text-2xl text-dojo-white tracking-widest">DOJOAPP</span>
+            <span className="font-display text-2xl text-dojo-white tracking-widest">NAMKUNAPP</span>
           </div>
 
           <div className="mb-8">
@@ -191,7 +194,7 @@ export default function LoginPage() {
             </button>
 
             <a
-              href="https://tu-url-aqui.com"
+              href="https://namkun2018.wixsite.com/escuelanamkunrivas"
               target="_blank"
               rel="noopener noreferrer"
               className="btn-ghost w-full flex items-center justify-center gap-2 py-2.5"

@@ -45,6 +45,7 @@ export default function StudentPayments() {
   const chargesPending = allCharges.filter(c => !c.paid).length
 
   const totalPaid = paid.reduce((s, p) => s + (p.amount ?? 0), 0)
+  + allCharges.filter(c => c.paid).reduce((s, c) => s + (c.amount ?? 0), 0)
 
   if (loading) return <div className="flex justify-center py-20"><Spinner size="lg" /></div>
 

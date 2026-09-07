@@ -1,30 +1,40 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Search, UserPlus, Trash2, Eye, Upload, PauseCircle, PlayCircle } from 'lucide-react'
+import { Search, UserPlus, Trash2, Eye, Upload, PauseCircle, PlayCircle, CheckCircle, XCircle, Clock, KeyRound, Camera } from 'lucide-react'
 import { studentService } from '../../services/index'
 import {
   Spinner, EmptyState, Avatar, BeltBadge, Modal, ConfirmDialog,
   SectionHeader, Skeleton
 } from '../../components/ui/index'
 import {
-  fmtDate, getMartialArtLabel, MARTIAL_ARTS, CATEGORIES, BELT_ORDER,
-  BELT_LABELS
+  fmtDate, getMartialArtLabel, MARTIAL_ARTS, CATEGORIES, BELT_ORDER, BELT_LABELS
 } from '../../utils/helpers'
 import toast from 'react-hot-toast'
 
 export default function AdminStudents() {
-  const [students, setStudents]         = useState([])
-  const [loading,  setLoading]          = useState(true)
-  const [query,    setQuery]            = useState('')
-  const [selected, setSelected]         = useState(null)
-  const [creating, setCreating]         = useState(false)
-  const [photoStudent, setPhotoStudent] = useState(null)
+  const [tab,      setTab]      = useState('activos')
+  const [students, setStudents] = useState([])
+  const [pending,  setPending]  = useState([])
+  const [loading,  setLoading]  = useState(true)
+  const [query,    setQuery]    = useState('')
+  const [selected,      setSelected]      = useState(null)
+  const [creating,      setCreating]      = useState(false)
+  const [photoStudent,  setPhotoStudent]  = useState(null)
   const [toggleConfirm, setToggleConfirm] = useState(null)
   const [deleteConfirm, setDeleteConfirm] = useState(null)
+  const [rejectConfirm, setRejectConfirm] = useState(null)
+  const [changePassword, setChangePassword] = useState(null)
+  const [filterDisciplina, setFilterDisciplina] = useState('')
+  const [filterCategoria,  setFilterCategoria]  = useState('')
+  const [filterCinturon,   setFilterCinturon]   = useState('')
 
   const load = useCallback(async () => {
     try {
-      const data = await studentService.getAll()
-      setStudents(Array.isArray(data) ? data : (data?.students ?? []))
+      const [dataAll, dataPending] = await Promise.all([
+        studentService.getAll(),
+        studentService.getPending(),
+      ])
+      setStudents(Array.isArray(dataAll) ? dataAll : (dataAll?.students ?? []))
+      setPending(Array.isArray(dataPending) ? dataPending : (dataPending?.students ?? []))
     } catch {
       toast.error('Error cargando alumnos')
     } finally {
@@ -34,24 +44,12 @@ export default function AdminStudents() {
 
   useEffect(() => { load() }, [load])
 
-  async function handleSearch(e) {
-    const q = e.target.value
-    setQuery(q)
-    if (q.length < 2) { if (q.length === 0) load(); return }
-    try {
-      const data = await studentService.search(q)
-      setStudents(Array.isArray(data) ? data : (data?.students ?? []))
-    } catch { /* no-op */ }
-  }
-
   async function handleToggleActive(student) {
     try {
       await studentService.toggleActive(student._id)
       toast.success(student.activo ? 'Alumno desactivado' : 'Alumno activado')
       load()
-    } catch {
-      toast.error('Error al cambiar estado del alumno')
-    }
+    } catch { toast.error('Error al cambiar estado del alumno') }
   }
 
   async function handleDelete(id) {
@@ -59,87 +57,234 @@ export default function AdminStudents() {
       await studentService.deactivate(id)
       toast.success('Alumno eliminado definitivamente')
       load()
-    } catch {
-      toast.error('Error al eliminar alumno')
-    }
+    } catch { toast.error('Error al eliminar alumno') }
   }
 
-  const activos   = students.filter(s => s.activo !== false)
-  const inactivos = students.filter(s => s.activo === false)
+  async function handleApprove(id, name) {
+    try {
+      await studentService.approve(id)
+      toast.success(`${name} aprobado correctamente`)
+      load()
+    } catch { toast.error('Error al aprobar alumno') }
+  }
+
+  async function handleReject(id) {
+    try {
+      await studentService.reject(id)
+      toast.success('Solicitud rechazada')
+      load()
+    } catch { toast.error('Error al rechazar solicitud') }
+  }
+
+  const applyFilters = (list) => list.filter(s => {
+    if (query.length >= 1) {
+      const palabras = query.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(' ').filter(Boolean)
+      const nombre = (s.fullName ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      const email  = (s.user?.email ?? '').toLowerCase()
+      const coincide = palabras.every(p => nombre.includes(p) || email.includes(p))
+      if (!coincide) return false
+    }
+    if (filterDisciplina && s.arteMarcial    !== filterDisciplina) return false
+    if (filterCategoria  && s.categoria      !== filterCategoria)  return false
+    if (filterCinturon   && s.cinturonActual !== filterCinturon)   return false
+    return true
+  })
+
+  const activos   = applyFilters(students.filter(s => s.activo !== false))
+  const inactivos = applyFilters(students.filter(s => s.activo === false))
+  const hayFiltros = query.length >= 2 || filterDisciplina || filterCategoria || filterCinturon
 
   return (
     <div className="space-y-6 slide-up">
       <SectionHeader
         title="Alumnos"
-        subtitle={`${activos.length} activos · ${inactivos.length} inactivos`}
+        subtitle={`${activos.length} activos · ${inactivos.length} inactivos · ${pending.length} pendientes`}
         action={
           <button onClick={() => setCreating(true)} className="btn-primary flex items-center gap-2">
-            <UserPlus size={15} />
-            Nuevo alumno
+            <UserPlus size={15} /> Nuevo alumno
           </button>
         }
       />
 
-      <div className="relative max-w-md">
-        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-dojo-text/30" />
-        <input type="text" className="input pl-10" placeholder="Buscar por nombre, email..."
-          value={query} onChange={handleSearch} />
+      <div className="flex gap-2 border-b border-dojo-border">
+        <button onClick={() => setTab('activos')}
+          className={`px-4 py-2 text-sm font-500 border-b-2 transition-colors ${
+            tab === 'activos' ? 'border-dojo-red text-dojo-white' : 'border-transparent text-dojo-text/50 hover:text-dojo-text'
+          }`}>
+          Alumnos
+        </button>
+        <button onClick={() => setTab('pendientes')}
+          className={`px-4 py-2 text-sm font-500 border-b-2 transition-colors flex items-center gap-2 ${
+            tab === 'pendientes' ? 'border-dojo-red text-dojo-white' : 'border-transparent text-dojo-text/50 hover:text-dojo-text'
+          }`}>
+          Solicitudes pendientes
+          {pending.length > 0 && (
+            <span className="bg-dojo-red text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
+              {pending.length}
+            </span>
+          )}
+        </button>
       </div>
 
-      <div className="card overflow-hidden">
-        {loading ? (
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+      {tab === 'activos' && (
+        <>
+          {/* Búsqueda y filtros */}
+          <div className="space-y-3">
+            <div className="relative max-w-md">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-dojo-text/30" />
+              <input type="text" className="input pl-10" placeholder="Buscar por nombre, email..."
+                value={query} onChange={e => setQuery(e.target.value)} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <select className="input py-1.5 px-3 text-sm w-44"
+                value={filterDisciplina} onChange={e => setFilterDisciplina(e.target.value)}>
+                <option value="">Todas las disciplinas</option>
+                {MARTIAL_ARTS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+              <select className="input py-1.5 px-3 text-sm w-40"
+                value={filterCategoria} onChange={e => setFilterCategoria(e.target.value)}>
+                <option value="">Todas las categorías</option>
+                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+              <select className="input py-1.5 px-3 text-sm w-48"
+                value={filterCinturon} onChange={e => setFilterCinturon(e.target.value)}>
+                <option value="">Todos los cinturones</option>
+                {BELT_ORDER.map(b => <option key={b} value={b}>{BELT_LABELS[b]}</option>)}
+              </select>
+              {hayFiltros && (
+                <button
+                  onClick={() => { setQuery(''); setFilterDisciplina(''); setFilterCategoria(''); setFilterCinturon('') }}
+                  className="btn-ghost text-xs text-dojo-text/40 hover:text-dojo-text px-3">
+                  Limpiar filtros
+                </button>
+              )}
+            </div>
           </div>
-        ) : students.length === 0 ? (
-          <EmptyState icon={Search} title="Sin alumnos" description="No se encontraron resultados" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-dojo-dark/50 border-b border-dojo-border">
-                <tr>
-                  <th className="table-header">Alumno</th>
-                  <th className="table-header hidden md:table-cell">Disciplina</th>
-                  <th className="table-header hidden lg:table-cell">Cinturón</th>
-                  <th className="table-header hidden lg:table-cell">Categoría</th>
-                  <th className="table-header hidden xl:table-cell">Estado</th>
-                  <th className="table-header text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activos.map((s) => (
-                  <StudentRow key={s._id} s={s}
-                    onPhoto={() => setPhotoStudent(s)}
-                    onDetail={() => setSelected(s)}
-                    onToggle={() => setToggleConfirm({ student: s, action: 'deactivate' })}
-                    onDelete={() => setDeleteConfirm(s)}
-                  />
-                ))}
-                {inactivos.length > 0 && (
+
+          <div className="card overflow-hidden">
+            {loading ? (
+              <div className="p-6 space-y-4">
+                {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+              </div>
+            ) : activos.length === 0 && inactivos.length === 0 ? (
+              <EmptyState icon={Search} title="Sin alumnos" description="No se encontraron resultados" />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-dojo-dark/50 border-b border-dojo-border">
+                    <tr>
+                      <th className="table-header">Alumno</th>
+                      <th className="table-header hidden md:table-cell">Disciplina</th>
+                      <th className="table-header hidden lg:table-cell">Cinturón</th>
+                      <th className="table-header hidden lg:table-cell">Categoría</th>
+                      <th className="table-header hidden xl:table-cell">Estado</th>
+                      <th className="table-header text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activos.map((s) => (
+                      <StudentRow key={s._id} s={s}
+                        onPhoto={() => setPhotoStudent(s)}
+                        onDetail={() => setSelected(s)}
+                        onToggle={() => setToggleConfirm({ student: s, action: 'deactivate' })}
+                        onDelete={() => setDeleteConfirm(s)}
+                        onPassword={() => setChangePassword(s)}
+                      />
+                    ))}
+                    {inactivos.length > 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-2 bg-dojo-dark/30 border-y border-dojo-border">
+                          <span className="text-xs text-dojo-text/40 font-mono uppercase tracking-wider">
+                            Alumnos inactivos ({inactivos.length})
+                          </span>
+                        </td>
+                      </tr>
+                    )}
+                    {inactivos.map((s) => (
+                      <StudentRow key={s._id} s={s} inactive
+                        onPhoto={() => setPhotoStudent(s)}
+                        onDetail={() => setSelected(s)}
+                        onToggle={() => setToggleConfirm({ student: s, action: 'activate' })}
+                        onDelete={() => setDeleteConfirm(s)}
+                        onPassword={() => setChangePassword(s)}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {tab === 'pendientes' && (
+        <div className="card overflow-hidden">
+          {loading ? (
+            <div className="p-6 space-y-4">
+              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+            </div>
+          ) : pending.length === 0 ? (
+            <EmptyState icon={Clock} title="Sin solicitudes" description="No hay solicitudes de registro pendientes" />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-dojo-dark/50 border-b border-dojo-border">
                   <tr>
-                    <td colSpan={6} className="px-4 py-2 bg-dojo-dark/30 border-y border-dojo-border">
-                      <span className="text-xs text-dojo-text/40 font-mono uppercase tracking-wider">
-                        Alumnos inactivos ({inactivos.length})
-                      </span>
-                    </td>
+                    <th className="table-header">Solicitante</th>
+                    <th className="table-header hidden md:table-cell">Disciplina</th>
+                    <th className="table-header hidden lg:table-cell">DNI</th>
+                    <th className="table-header hidden lg:table-cell">Teléfono</th>
+                    <th className="table-header hidden xl:table-cell">Fecha solicitud</th>
+                    <th className="table-header text-right">Acciones</th>
                   </tr>
-                )}
-                {inactivos.map((s) => (
-                  <StudentRow key={s._id} s={s} inactive
-                    onPhoto={() => setPhotoStudent(s)}
-                    onDetail={() => setSelected(s)}
-                    onToggle={() => setToggleConfirm({ student: s, action: 'activate' })}
-                    onDelete={() => setDeleteConfirm(s)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                </thead>
+                <tbody>
+                  {pending.map((s) => (
+                    <tr key={s._id} className="table-row">
+                      <td className="table-cell">
+                        <div className="flex items-center gap-3">
+                          <Avatar src={s.foto} name={s.fullName} size="sm" />
+                          <div>
+                            <p className="text-dojo-light font-500 text-sm">{s.fullName}</p>
+                            <p className="text-dojo-text/40 text-xs font-mono">{s.user?.email ?? '—'}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="table-cell hidden md:table-cell text-sm">{getMartialArtLabel(s.arteMarcial)}</td>
+                      <td className="table-cell hidden lg:table-cell text-sm font-mono">{s.dni || '—'}</td>
+                      <td className="table-cell hidden lg:table-cell text-sm">{s.telefono || '—'}</td>
+                      <td className="table-cell hidden xl:table-cell text-xs font-mono text-dojo-text/50">
+                        {fmtDate(s.user?.createdAt ?? s.createdAt)}
+                      </td>
+                      <td className="table-cell text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button onClick={() => handleApprove(s._id, s.fullName)}
+                            className="btn-ghost p-1.5 text-green-500/50 hover:text-green-400" title="Aprobar">
+                            <CheckCircle size={16} />
+                          </button>
+                          <button onClick={() => setRejectConfirm(s)}
+                            className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-red" title="Rechazar">
+                            <XCircle size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
-      <StudentDetailModal student={selected} onClose={() => setSelected(null)} onRefresh={load} />
+      <StudentDetailModal
+        student={selected}
+        onClose={() => setSelected(null)}
+        onRefresh={load}
+        onChangePassword={(s) => { setSelected(null); setChangePassword(s) }}
+      />
       <PhotoUploadModal student={photoStudent} onClose={() => setPhotoStudent(null)} onRefresh={load} />
+      <ChangePasswordModal student={changePassword} onClose={() => setChangePassword(null)} />
 
       <ConfirmDialog
         open={!!toggleConfirm}
@@ -148,13 +293,12 @@ export default function AdminStudents() {
         title={toggleConfirm?.action === 'deactivate' ? 'Desactivar alumno' : 'Reactivar alumno'}
         description={
           toggleConfirm?.action === 'deactivate'
-            ? `¿Deseas marcar a ${toggleConfirm?.student?.fullName} como inactivo? Podrá seguir accediendo a su perfil.`
+            ? `¿Deseas marcar a ${toggleConfirm?.student?.fullName} como inactivo?`
             : `¿Deseas reactivar a ${toggleConfirm?.student?.fullName}?`
         }
         confirmLabel={toggleConfirm?.action === 'deactivate' ? 'Desactivar' : 'Reactivar'}
         variant={toggleConfirm?.action === 'deactivate' ? 'danger' : 'default'}
       />
-
       <ConfirmDialog
         open={!!deleteConfirm}
         onClose={() => setDeleteConfirm(null)}
@@ -164,18 +308,25 @@ export default function AdminStudents() {
         confirmLabel="Eliminar"
         variant="danger"
       />
-
+      <ConfirmDialog
+        open={!!rejectConfirm}
+        onClose={() => setRejectConfirm(null)}
+        onConfirm={() => { handleReject(rejectConfirm?._id); setRejectConfirm(null) }}
+        title="Rechazar solicitud"
+        description={`¿Rechazar la solicitud de ${rejectConfirm?.fullName}? Se eliminarán sus datos del sistema.`}
+        confirmLabel="Rechazar"
+        variant="danger"
+      />
       <CreateStudentModal open={creating} onClose={() => setCreating(false)} onRefresh={load} />
     </div>
   )
 }
 
 // ─── STUDENT ROW ─────────────────────────────────────────────────────────────
-function StudentRow({ s, inactive, onPhoto, onDetail, onToggle, onDelete }) {
+function StudentRow({ s, inactive, onPhoto, onDetail, onToggle, onDelete, onPassword }) {
   const diasInactivo = s.fechaInactivo
     ? Math.floor((new Date() - new Date(s.fechaInactivo)) / (1000 * 60 * 60 * 24))
     : null
-
   return (
     <tr className={inactive ? 'table-row opacity-45 grayscale' : 'table-row'}>
       <td className="table-cell">
@@ -187,40 +338,28 @@ function StudentRow({ s, inactive, onPhoto, onDetail, onToggle, onDelete }) {
           </div>
         </div>
       </td>
-      <td className="table-cell hidden md:table-cell">
-        <span className="text-sm">{getMartialArtLabel(s.arteMarcial)}</span>
-      </td>
+      <td className="table-cell hidden md:table-cell"><span className="text-sm">{getMartialArtLabel(s.arteMarcial)}</span></td>
       <td className="table-cell hidden lg:table-cell">
         {s.arteMarcial !== 'muay-thai' && <BeltBadge cinturon={s.cinturonActual} />}
       </td>
       <td className="table-cell hidden lg:table-cell capitalize text-sm">{s.categoria}</td>
       <td className="table-cell hidden xl:table-cell text-xs font-mono text-dojo-text/50">
         {inactive
-          ? <span className="text-dojo-red/60">
-              {diasInactivo !== null ? `Inactivo hace ${diasInactivo}d` : 'Inactivo'}
-            </span>
+          ? <span className="text-dojo-red/60">{diasInactivo !== null ? `Inactivo hace ${diasInactivo}d` : 'Inactivo'}</span>
           : <span className="text-green-500/70">Activo</span>
         }
       </td>
       <td className="table-cell text-right">
         <div className="flex items-center justify-end gap-2">
-          <button onClick={onPhoto}
-            className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-gold" title="Foto">
-            <Upload size={14} />
-          </button>
-          <button onClick={onDetail}
-            className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-light" title="Ver detalle">
-            <Eye size={14} />
-          </button>
+          <button onClick={onPhoto} className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-gold" title="Foto"><Upload size={14} /></button>
+          <button onClick={onDetail} className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-light" title="Ver detalle"><Eye size={14} /></button>
+          <button onClick={onPassword} className="btn-ghost p-1.5 text-dojo-text/40 hover:text-blue-400" title="Cambiar contraseña"><KeyRound size={14} /></button>
           <button onClick={onToggle}
             className={`btn-ghost p-1.5 ${inactive ? 'text-green-500/50 hover:text-green-400' : 'text-dojo-text/40 hover:text-amber-400'}`}
             title={inactive ? 'Reactivar' : 'Desactivar'}>
             {inactive ? <PlayCircle size={14} /> : <PauseCircle size={14} />}
           </button>
-          <button onClick={onDelete}
-            className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-red" title="Eliminar definitivamente">
-            <Trash2 size={14} />
-          </button>
+          <button onClick={onDelete} className="btn-ghost p-1.5 text-dojo-text/40 hover:text-dojo-red" title="Eliminar"><Trash2 size={14} /></button>
         </div>
       </td>
     </tr>
@@ -228,11 +367,12 @@ function StudentRow({ s, inactive, onPhoto, onDetail, onToggle, onDelete }) {
 }
 
 // ─── STUDENT DETAIL MODAL ────────────────────────────────────────────────────
-function StudentDetailModal({ student: s, onClose, onRefresh }) {
+function StudentDetailModal({ student: s, onClose, onRefresh, onChangePassword }) {
   const [editing,      setEditing]      = useState(false)
   const [form,         setForm]         = useState({})
   const [saving,       setSaving]       = useState(false)
   const [localStudent, setLocalStudent] = useState(null)
+  const [savingCesion, setSavingCesion] = useState(false)
 
   useEffect(() => { if (s) setLocalStudent(s) }, [s])
 
@@ -244,8 +384,10 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
       telefono:         s.telefono ?? '',
       contactoEmergencia: s.contactoEmergencia ?? '',
       direccion:        s.direccion ?? '',
+      dni:              s.dni ?? '',
       cuotaMensual:     s.cuotaMensual ?? '',
       descripcionPago:  s.descripcionPago ?? '',
+      notasInactividad: s.notasInactividad ?? '',
       fechaProximoExamen: s.fechaProximoExamen
         ? new Date(s.fechaProximoExamen).toISOString().split('T')[0] : '',
       federadoActual:          s.informacionFederacion?.federadoActual ?? false,
@@ -284,8 +426,28 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
     }
   }
 
+  async function handleCesion(valor) {
+    setSavingCesion(true)
+    try {
+      const updated = await studentService.update(localStudent._id, {
+        cesionImagenes: { autoriza: valor, fechaRespuesta: new Date() }
+      })
+      setLocalStudent(updated?.student ?? {
+        ...localStudent,
+        cesionImagenes: { autoriza: valor, fechaRespuesta: new Date() }
+      })
+      toast.success(valor === true ? 'Cesión autorizada' : valor === false ? 'Cesión denegada' : 'Cesión limpiada')
+      onRefresh()
+    } catch {
+      toast.error('Error al actualizar cesión de imágenes')
+    } finally {
+      setSavingCesion(false)
+    }
+  }
+
   if (!s) return null
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
+  const cesion = localStudent?.cesionImagenes?.autoriza
 
   return (
     <Modal open={!!s} onClose={onClose} title="Ficha del Alumno" size="lg">
@@ -341,6 +503,11 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
               <input type="text" className="input" value={form.telefono} onChange={set('telefono')} />
             </div>
             <div>
+              <label className="label">DNI / NIE</label>
+              <input type="text" className="input" value={form.dni} onChange={set('dni')}
+                maxLength={15} style={{ textTransform: 'uppercase' }} placeholder="12345678A" />
+            </div>
+            <div>
               <label className="label">Contacto emergencia</label>
               <input type="text" className="input" value={form.contactoEmergencia} onChange={set('contactoEmergencia')} />
             </div>
@@ -358,6 +525,12 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
               <textarea className="input min-h-[80px] resize-y"
                 value={form.descripcionPago} onChange={set('descripcionPago')}
                 placeholder="Ej: Paga en efectivo los días 1-5 de cada mes" />
+            </div>
+            <div className="col-span-2">
+              <label className="label">Notas de inactividad</label>
+              <textarea className="input min-h-[80px] resize-y"
+                value={form.notasInactividad} onChange={set('notasInactividad')}
+                placeholder="Ej: Baja temporal por lesión hasta marzo 2026" />
             </div>
             <div className="col-span-2 pt-2">
               <p className="label text-dojo-gold/70">Información federativa</p>
@@ -401,6 +574,7 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
         ) : (
           <div className="grid grid-cols-2 gap-y-4 gap-x-8 text-sm">
             <Info label="Fecha de nacimiento" value={fmtDate(localStudent?.fechaNacimiento)} />
+            <Info label="DNI / NIE" value={localStudent?.dni} />
             <Info label="Teléfono" value={localStudent?.telefono} />
             <Info label="Dirección" value={localStudent?.direccion} />
             <Info label="Cuota mensual" value={localStudent?.cuotaMensual ? `${localStudent.cuotaMensual} €` : '—'} />
@@ -416,6 +590,12 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
                 ? `Inactivo${localStudent.fechaInactivo ? ` desde ${fmtDate(localStudent.fechaInactivo)}` : ''}`
                 : 'Activo'
             } />
+            {localStudent?.activo === false && localStudent?.notasInactividad && (
+              <div className="col-span-2">
+                <p className="label mb-0.5">Notas de inactividad</p>
+                <p className="text-dojo-light bg-dojo-dark/30 p-3 rounded-lg italic">"{localStudent.notasInactividad}"</p>
+              </div>
+            )}
             <Info label="Federado" value={localStudent?.informacionFederacion?.federadoActual ? 'Sí' : 'No'} />
             {localStudent?.informacionFederacion?.federadoActual && (<>
               {localStudent?.informacionFederacion?.nombreFederacion && (
@@ -433,11 +613,55 @@ function StudentDetailModal({ student: s, onClose, onRefresh }) {
             </>)}
             <Info label="Próximo examen" value={fmtDate(localStudent?.fechaProximoExamen)} />
             <Info label="Registro" value={fmtDate(localStudent?.fechaRegistro ?? localStudent?.createdAt)} />
+
+            {/* ─── CESIÓN DE IMÁGENES ─── */}
+            <div className="col-span-2">
+              <div className="divider" />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Camera size={15} className="text-dojo-text/40" />
+                  <p className="label mb-0">Cesión de imágenes</p>
+                </div>
+                <span className={`text-xs font-mono px-2 py-1 rounded-full ${
+                  cesion === true  ? 'bg-green-500/15 text-green-400' :
+                  cesion === false ? 'bg-dojo-red/15 text-dojo-red/80' :
+                  'bg-dojo-dark text-dojo-text/40'
+                }`}>
+                  {cesion === true ? '✅ Autorizada' : cesion === false ? '❌ No autorizada' : '— Sin respuesta'}
+                </span>
+              </div>
+              {localStudent?.cesionImagenes?.fechaRespuesta && (
+                <p className="text-xs text-dojo-text/30 mt-1 pl-5">
+                  Respondido el {fmtDate(localStudent.cesionImagenes.fechaRespuesta)}
+                </p>
+              )}
+              <div className="flex gap-2 mt-3">
+                <button onClick={() => handleCesion(true)} disabled={savingCesion || cesion === true}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-500 transition-all
+                    ${cesion === true ? 'bg-green-500/20 text-green-400 border border-green-500/30 cursor-default' : 'btn-secondary hover:border-green-500/50 hover:text-green-400'}`}>
+                  {savingCesion ? <Spinner size="sm" /> : <CheckCircle size={12} />} Autorizar
+                </button>
+                <button onClick={() => handleCesion(false)} disabled={savingCesion || cesion === false}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-500 transition-all
+                    ${cesion === false ? 'bg-dojo-red/20 text-dojo-red border border-dojo-red/30 cursor-default' : 'btn-secondary hover:border-dojo-red/50 hover:text-dojo-red'}`}>
+                  {savingCesion ? <Spinner size="sm" /> : <XCircle size={12} />} Denegar
+                </button>
+                {cesion !== null && cesion !== undefined && (
+                  <button onClick={() => handleCesion(null)} disabled={savingCesion}
+                    className="btn-ghost text-xs text-dojo-text/30 hover:text-dojo-text px-3 py-1.5">
+                    Limpiar
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
         {!editing && (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-3">
+            <button onClick={() => onChangePassword(localStudent)} className="btn-secondary flex items-center gap-2">
+              <KeyRound size={14} /> Cambiar contraseña
+            </button>
             <button onClick={() => setEditing(true)} className="btn-secondary">Editar alumno</button>
           </div>
         )}
@@ -515,11 +739,65 @@ function PhotoUploadModal({ student, onClose, onRefresh }) {
   )
 }
 
+// ─── CHANGE PASSWORD MODAL ───────────────────────────────────────────────────
+function ChangePasswordModal({ student, onClose }) {
+  const [password,  setPassword]  = useState('')
+  const [password2, setPassword2] = useState('')
+  const [loading,   setLoading]   = useState(false)
+  const [error,     setError]     = useState('')
+
+  async function submit(e) {
+    e.preventDefault()
+    if (password !== password2) { setError('Las contraseñas no coinciden'); return }
+    if (password.length < 6)    { setError('Mínimo 6 caracteres'); return }
+    setLoading(true)
+    setError('')
+    try {
+      await import('../../services/api').then(({ default: api }) =>
+        api.put(`/auth/student/${student._id}/password`, { newPassword: password })
+      )
+      toast.success('Contraseña actualizada correctamente')
+      setPassword(''); setPassword2('')
+      onClose()
+    } catch (err) {
+      setError(err.response?.data?.message ?? 'Error al cambiar la contraseña')
+    } finally { setLoading(false) }
+  }
+
+  if (!student) return null
+  return (
+    <Modal open={!!student} onClose={onClose} title="Cambiar contraseña" size="sm">
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-dojo-text/50 text-sm">
+          Cambiando contraseña de <span className="text-dojo-white font-500">{student.fullName}</span>
+        </p>
+        {error && <p className="text-dojo-red text-sm">{error}</p>}
+        <div>
+          <label className="label">Nueva contraseña</label>
+          <input type="password" className="input" placeholder="Mínimo 6 caracteres"
+            value={password} onChange={e => setPassword(e.target.value)} required minLength={6} />
+        </div>
+        <div>
+          <label className="label">Repetir contraseña</label>
+          <input type="password" className="input" placeholder="Repite la contraseña"
+            value={password2} onChange={e => setPassword2(e.target.value)} required minLength={6} />
+        </div>
+        <div className="flex gap-3 justify-end pt-2">
+          <button type="button" onClick={onClose} className="btn-secondary">Cancelar</button>
+          <button type="submit" disabled={loading} className="btn-primary flex items-center gap-2">
+            {loading && <Spinner size="sm" />} Guardar contraseña
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 // ─── CREATE STUDENT MODAL ────────────────────────────────────────────────────
 function CreateStudentModal({ open, onClose, onRefresh }) {
   const [form, setForm] = useState({
     email: '', password: '', fullName: '', fechaNacimiento: '',
-    arteMarcial: 'taekwondo', telefono: '',
+    arteMarcial: 'taekwondo', telefono: '', dni: '',
     contactoEmergencia: '', direccion: '',
     cuotaMensual: '', descripcionPago: ''
   })
@@ -531,12 +809,12 @@ function CreateStudentModal({ open, onClose, onRefresh }) {
     setLoading(true)
     try {
       await import('../../services/api').then(({ default: api }) =>
-        api.post('/auth/register', form)
+        api.post('/auth/register-admin', form)
       )
       toast.success('Alumno registrado correctamente')
       onRefresh(); onClose()
       setForm({ email: '', password: '', fullName: '', fechaNacimiento: '',
-        arteMarcial: 'taekwondo', telefono: '', contactoEmergencia: '',
+        arteMarcial: 'taekwondo', telefono: '', dni: '', contactoEmergencia: '',
         direccion: '', cuotaMensual: '', descripcionPago: '' })
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Error al registrar alumno')
@@ -561,6 +839,11 @@ function CreateStudentModal({ open, onClose, onRefresh }) {
         <div>
           <label className="label">Fecha de nacimiento *</label>
           <input type="date" className="input" value={form.fechaNacimiento} onChange={set('fechaNacimiento')} required />
+        </div>
+        <div>
+          <label className="label">DNI / NIE</label>
+          <input type="text" className="input" value={form.dni} onChange={set('dni')}
+            maxLength={15} style={{ textTransform: 'uppercase' }} placeholder="12345678A" />
         </div>
         <div>
           <label className="label">Arte marcial *</label>

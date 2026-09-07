@@ -194,7 +194,7 @@ export default function StudentProfile() {
         </div>
       )}
 
-      {/* Belt history */}
+   {/* Belt history */}
       {s?.historialCinturones?.length > 0 && (
         <div className="card p-6">
           <h3 className="font-display text-xl text-dojo-white mb-5 tracking-wide">Historial de Grados</h3>
@@ -211,6 +211,37 @@ export default function StudentProfile() {
           </div>
         </div>
       )}
+
+      {/* Cesión de imágenes */}
+      <div className="card p-6">
+        <h3 className="font-display text-xl text-dojo-white mb-4 tracking-wide flex items-center gap-2">
+          <Camera size={18} className="text-dojo-text/40" />
+          Cesión de imágenes
+        </h3>
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-dojo-text/60 max-w-xs leading-relaxed">
+            Autorización para el uso de tu imagen en materiales promocionales de la escuela.
+          </p>
+          <span className={`text-xs font-mono px-3 py-1.5 rounded-full shrink-0 ml-4 ${
+            s?.cesionImagenes?.autoriza === true  ? 'bg-green-500/15 text-green-400' :
+            s?.cesionImagenes?.autoriza === false ? 'bg-dojo-red/15 text-dojo-red/80' :
+            'bg-dojo-dark text-dojo-text/40'
+          }`}>
+            {s?.cesionImagenes?.autoriza === true  ? '✅ Autorizada' :
+             s?.cesionImagenes?.autoriza === false ? '❌ No autorizada' :
+             '— Sin respuesta'}
+          </span>
+        </div>
+        {s?.cesionImagenes?.fechaRespuesta && (
+          <p className="text-xs text-dojo-text/30 mt-3">
+            Respondido el {fmtDate(s.cesionImagenes.fechaRespuesta)}
+          </p>
+        )}
+        <p className="text-xs text-dojo-text/30 mt-2">
+          Para modificar esta autorización contacta con el administrador de la escuela.
+        </p>
+      </div>
+
     </div>
   )
 }

@@ -8,15 +8,15 @@ export default {
     extend: {
       colors: {
         dojo: {
-          black:   '#0D0D0D',
-          dark:    '#141414',
-          card:    '#1A1A1A',
-          border:  '#2A2A2A',
+          black:   '#0b1122',
+          dark:    '#10192e',
+          card:    '#14213c',
+          border:  '#233456',
           muted:   '#3A3A3A',
-          text:    '#C8C8C8',
+          text:    '#d1d3c9',
           light:   '#E8E8E8',
           white:   '#F5F5F0',
-          red:     '#C0392B',
+          red:     '#cc3625',
           'red-bright': '#E74C3C',
           'red-dark':   '#922B21',
           gold:    '#D4AF37',

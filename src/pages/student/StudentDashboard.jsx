@@ -3,7 +3,15 @@ import { useAuth } from '../../context/AuthContext'
 import { dashboardService, studentService } from '../../services/index'
 import { StatCard, CardSkeleton, BeltBadge, StatusBadge, Avatar } from '../../components/ui/index'
 import { fmtDate, fmtMonth, fmtCurrency, getMartialArtLabel, BELT_ORDER } from '../../utils/helpers'
-import { CreditCard, Calendar, Award, Clock } from 'lucide-react'
+import { CreditCard, Calendar, Award, Clock, ShoppingBag } from 'lucide-react'
+
+const CHARGE_LABELS = {
+  material:    'Material',
+  inscripcion: 'Inscripción',
+  licencia:    'Licencia',
+  evento:      'Evento',
+  otro:        'Otro',
+}
 
 export default function StudentDashboard() {
   const { user } = useAuth()
@@ -21,7 +29,6 @@ export default function StudentDashboard() {
         const studentId = studentData?._id
         if (studentId) {
           const dash = await dashboardService.getStudentDashboard(studentId)
-          // Backend devuelve { success, data: { perfil, pagos, eventos, progresion } }
           setDashboard(dash?.data ?? dash)
         }
       } catch (err) {
@@ -46,21 +53,33 @@ export default function StudentDashboard() {
   const beltIdx = BELT_ORDER.indexOf(belt)
   const nextBelt = beltIdx < BELT_ORDER.length - 1 ? BELT_ORDER[beltIdx + 1] : null
 
-  // Backend devuelve 'pagos' dentro de data
   const payments = Array.isArray(dashboard?.pagos)
     ? dashboard.pagos
     : Array.isArray(dashboard?.payments)
       ? dashboard.payments
       : []
 
-  const pendingCount = payments.filter(p => !p.paid).length
+  const charges = Array.isArray(dashboard?.cargos)
+    ? dashboard.cargos
+    : Array.isArray(dashboard?.charges)
+      ? dashboard.charges
+      : []
 
-  // Backend devuelve 'eventos' dentro de data
   const events = Array.isArray(dashboard?.eventos)
     ? dashboard.eventos
     : Array.isArray(dashboard?.events)
       ? dashboard.events
       : []
+
+  // Total pendiente = mensualidades + cargos sin pagar
+  const pendingPayments = payments.filter(p => !p.paid)
+  const pendingCharges  = charges.filter(c => !c.paid)
+  const totalPendiente  = [
+    ...pendingPayments.map(p => p.amount),
+    ...pendingCharges.map(c => c.amount)
+  ].reduce((sum, a) => sum + a, 0)
+
+  const pendingCount = pendingPayments.length + pendingCharges.length
 
   return (
     <div className="space-y-8 slide-up">
@@ -90,14 +109,14 @@ export default function StudentDashboard() {
           icon={CreditCard}
           label="Pagos pendientes"
           value={pendingCount}
-          sub="Este año"
+          sub={pendingCount > 0 ? `${fmtCurrency(totalPendiente)} total` : 'Al día'}
           alert={pendingCount > 0}
         />
         <StatCard
           icon={Calendar}
           label="Eventos próximos"
           value={events.length}
-          sub="Asignados"
+          sub="Próximamente"
         />
         <StatCard
           icon={Clock}
@@ -150,12 +169,13 @@ export default function StudentDashboard() {
 
       {/* Bottom row */}
       <div className="grid lg:grid-cols-2 gap-6">
-        {/* Payments */}
+
+        {/* Mensualidades */}
         <div className="card p-5">
-          <h3 className="font-display text-xl text-dojo-white mb-5 tracking-wide">Mis Pagos</h3>
+          <h3 className="font-display text-xl text-dojo-white mb-5 tracking-wide">Mensualidades</h3>
           <div className="space-y-3">
             {payments.length === 0 && (
-              <p className="text-dojo-text/30 text-sm text-center py-4">Sin pagos registrados</p>
+              <p className="text-dojo-text/30 text-sm text-center py-4">Sin mensualidades registradas</p>
             )}
             {payments.slice(0, 6).map((p, i) => (
               <div key={p._id ?? i} className="flex items-center justify-between py-2 border-b border-dojo-border/30 last:border-0">
@@ -169,12 +189,39 @@ export default function StudentDashboard() {
           </div>
         </div>
 
-        {/* Events */}
+        {/* Cargos extra */}
         <div className="card p-5">
-          <h3 className="font-display text-xl text-dojo-white mb-5 tracking-wide">Mis Eventos</h3>
+          <h3 className="font-display text-xl text-dojo-white mb-5 tracking-wide flex items-center gap-2">
+            <ShoppingBag size={18} className="text-dojo-gold" />
+            Otros cargos
+          </h3>
+          <div className="space-y-3">
+            {charges.length === 0 && (
+              <p className="text-dojo-text/30 text-sm text-center py-4">Sin cargos adicionales</p>
+            )}
+            {charges.slice(0, 6).map((c, i) => (
+              <div key={c._id ?? i} className="flex items-center justify-between py-2 border-b border-dojo-border/30 last:border-0">
+                <div>
+                  <p className="text-dojo-light text-sm font-500">{c.description}</p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-dojo-text/40 text-xs font-mono">{fmtCurrency(c.amount)}</span>
+                    <span className="badge badge-gray text-xs capitalize">
+                      {CHARGE_LABELS[c.category] ?? c.category}
+                    </span>
+                  </div>
+                </div>
+                <StatusBadge paid={c.paid} dueDate={c.dueDate} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Eventos */}
+        <div className="card p-5 lg:col-span-2">
+          <h3 className="font-display text-xl text-dojo-white mb-5 tracking-wide">Próximos Eventos</h3>
           <div className="space-y-3">
             {events.length === 0 && (
-              <p className="text-dojo-text/30 text-sm text-center py-4">Sin eventos asignados</p>
+              <p className="text-dojo-text/30 text-sm text-center py-4">Sin eventos próximos</p>
             )}
             {events.slice(0, 5).map((ev, i) => (
               <div key={ev._id ?? i} className="flex items-center gap-3 py-2 border-b border-dojo-border/30 last:border-0">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Users, CreditCard, Calendar, AlertTriangle, Clock, ChevronRight, GraduationCap, X } from 'lucide-react'
+import { Users, CreditCard, Calendar, AlertTriangle, Clock, ChevronRight, GraduationCap, X, TrendingUp } from 'lucide-react'
 import { dashboardService, studentService } from '../../services/index'
 import { StatCard, CardSkeleton, BeltBadge, Avatar } from '../../components/ui/index'
 import { fmtCurrency, fmtDate, fmtRelative, getMartialArtLabel } from '../../utils/helpers'
@@ -92,6 +92,7 @@ export default function AdminDashboard() {
   const alertCount     = alerts ? (alerts.pagosPendientes?.length ?? alerts.paymentAlerts?.length ?? 0) : 0
   const totalStudents  = stats?.totalEstudiantes ?? stats?.totalStudents  ?? '—'
   const monthlyRevenue = stats?.ingresosMes      ?? stats?.monthlyRevenue ?? 0
+  const annualRevenue  = stats?.ingresosAnio     ?? 0
   const monthlyEvents  = stats?.eventosMes       ?? stats?.monthlyEvents  ?? '—'
 
   return (
@@ -136,10 +137,7 @@ export default function AdminDashboard() {
 
       {/* Modal alumnos con examen próximo */}
       {showExamModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={() => setShowExamModal(false)}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setShowExamModal(false)}>
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
           <div
             className="relative z-10 w-full max-w-lg bg-dojo-card border border-dojo-border rounded-2xl shadow-card-hover slide-up"
@@ -150,9 +148,7 @@ export default function AdminDashboard() {
                 <GraduationCap size={18} className="text-dojo-gold" />
                 <h3 className="font-display text-xl text-dojo-white tracking-wide">Exámenes próximos</h3>
               </div>
-              <button onClick={() => setShowExamModal(false)} className="btn-ghost p-1.5">
-                <X size={16} />
-              </button>
+              <button onClick={() => setShowExamModal(false)} className="btn-ghost p-1.5"><X size={16} /></button>
             </div>
             <div className="px-6 py-5 space-y-3 max-h-96 overflow-y-auto">
               {examAlerts.map(st => {
@@ -164,9 +160,7 @@ export default function AdminDashboard() {
                     <Avatar src={st.foto} name={st.fullName} size="sm" />
                     <div className="flex-1 min-w-0">
                       <p className="text-dojo-light text-sm font-500 truncate">{st.fullName}</p>
-                      <p className="text-dojo-text/40 text-xs font-mono">
-                        {getMartialArtLabel(st.arteMarcial)} · {st.categoria}
-                      </p>
+                      <p className="text-dojo-text/40 text-xs font-mono">{getMartialArtLabel(st.arteMarcial)} · {st.categoria}</p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className={`text-xs font-mono font-500 ${isUrgent ? 'text-dojo-red' : 'text-dojo-gold'}`}>
@@ -186,15 +180,16 @@ export default function AdminDashboard() {
       )}
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         {loading ? (
-          Array.from({ length: 4 }).map((_, i) => <CardSkeleton key={i} />)
+          Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)
         ) : (
           <>
-            <StatCard icon={Users}         label="Alumnos activos"  value={totalStudents}               sub="Total registrados"        />
-            <StatCard icon={CreditCard}    label="Ingresos del mes" value={fmtCurrency(monthlyRevenue)} sub="Pagos completados" accent  />
-            <StatCard icon={Calendar}      label="Eventos este mes" value={monthlyEvents}               sub="Programados"              />
-            <StatCard icon={AlertTriangle} label="Alertas activas"  value={alertCount}                  sub="Pagos vencidos" alert={alertCount > 0} />
+            <StatCard icon={Users}         label="Alumnos activos"   value={totalStudents}               sub="Total registrados"         />
+            <StatCard icon={CreditCard}    label="Ingresos del mes"  value={fmtCurrency(monthlyRevenue)} sub="Pagos completados"  accent  />
+            <StatCard icon={TrendingUp}    label={`Ingresos ${new Date().getFullYear()}`} value={fmtCurrency(annualRevenue)} sub="Acumulado anual" accent />
+            <StatCard icon={Calendar}      label="Eventos este mes"  value={monthlyEvents}               sub="Programados"               />
+            <StatCard icon={AlertTriangle} label="Alertas activas"   value={alertCount}                  sub="Pagos vencidos" alert={alertCount > 0} />
           </>
         )}
       </div>
@@ -287,6 +282,103 @@ export default function AdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Histórico anual */}
+      <HistoricoAnual />
+
+    </div>
+  )
+}
+
+// ─── COMPONENTE HISTÓRICO ANUAL ───────────────────────────────────────────────
+function HistoricoAnual() {
+  const currentYear = new Date().getFullYear()
+  const [year,    setYear]    = useState(currentYear)
+  const [data,    setData]    = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - i)
+
+  useEffect(() => {
+    async function loadHistory() {
+      setLoading(true)
+      try {
+        const res = await import('../../services/api').then(({ default: api }) =>
+          api.get(`/dashboard/admin/annual-history?year=${year}`)
+        )
+        setData(res.data?.data ?? null)
+      } catch (err) {
+        console.error('Error cargando histórico:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadHistory()
+  }, [year])
+
+  return (
+    <div className="card p-5 space-y-5">
+      <div className="flex items-center justify-between">
+        <h3 className="font-display text-xl text-dojo-white tracking-wide">Histórico de Ingresos</h3>
+        <select
+          className="input py-1.5 px-3 text-sm w-28"
+          value={year}
+          onChange={e => setYear(parseInt(e.target.value))}
+        >
+          {years.map(y => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="h-48 flex items-center justify-center text-dojo-text/30 text-sm">Cargando...</div>
+      ) : data ? (
+        <>
+          {/* Resumen */}
+          <div className="grid grid-cols-3 gap-4">
+            <div className="bg-dojo-dark/40 rounded-xl p-4 text-center">
+              <p className="text-xs text-dojo-text/40 font-mono mb-1">Total {year}</p>
+              <p className="font-display text-xl text-dojo-white">{fmtCurrency(data.totalAnio)}</p>
+            </div>
+            <div className="bg-dojo-dark/40 rounded-xl p-4 text-center">
+              <p className="text-xs text-dojo-text/40 font-mono mb-1">Media mensual</p>
+              <p className="font-display text-xl text-dojo-white">
+                {fmtCurrency(data.totalAnio / 12)}
+              </p>
+            </div>
+            <div className="bg-dojo-dark/40 rounded-xl p-4 text-center">
+              <p className="text-xs text-dojo-text/40 font-mono mb-1">Mejor mes</p>
+              <p className="font-display text-xl text-dojo-white">{data.mejorMes?.mes ?? '—'}</p>
+              <p className="text-xs text-dojo-text/40">{fmtCurrency(data.mejorMes?.total ?? 0)}</p>
+            </div>
+          </div>
+
+          {/* Gráfico mensual */}
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={data.monthly} barSize={18} barGap={4}>
+              <XAxis dataKey="mes" axisLine={false} tickLine={false}
+                tick={{ fill: '#C8C8C8', fontSize: 11, fontFamily: 'DM Sans' }} />
+              <YAxis hide />
+              <Tooltip
+                contentStyle={{ background: '#1A1A1A', border: '1px solid #2A2A2A', borderRadius: 8 }}
+                labelStyle={{ color: '#C8C8C8' }}
+                itemStyle={{ color: '#E8E8E8' }}
+                cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                formatter={(value, name) => [fmtCurrency(value), name === 'mensualidades' ? 'Mensualidades' : 'Otros cargos']}
+              />
+              <Bar dataKey="mensualidades" fill="#C0392B" radius={[4,4,0,0]} />
+              <Bar dataKey="cargos"        fill="#D4AF37" radius={[4,4,0,0]} />
+            </BarChart>
+          </ResponsiveContainer>
+
+          {/* Leyenda */}
+          <div className="flex items-center gap-6 justify-center text-xs text-dojo-text/50">
+            <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-dojo-red inline-block" />Mensualidades</div>
+            <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-dojo-gold inline-block" />Otros cargos</div>
+          </div>
+        </>
+      ) : (
+        <div className="h-48 flex items-center justify-center text-dojo-text/30 text-sm">Sin datos para {year}</div>
+      )}
     </div>
   )
 }

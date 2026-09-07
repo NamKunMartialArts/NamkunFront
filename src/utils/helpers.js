@@ -94,8 +94,9 @@ export const MARTIAL_ARTS_ALL = [
 
 export const CATEGORIES = [
   { value: 'infantil', label: 'Infantil' },
-  { value: 'juvenil',  label: 'Juvenil'  },
   { value: 'cadete',   label: 'Cadete'   },
+  { value: 'junior',   label: 'Junior'   },
+  { value: 'juvenil',  label: 'Juvenil'  },
   { value: 'adulto',   label: 'Adulto'   },
 ]
 

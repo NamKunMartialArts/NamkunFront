@@ -8,11 +8,11 @@ import { fmtDate, fmtCurrency, fmtMonth } from '../../utils/helpers'
 import toast from 'react-hot-toast'
 
 const CHARGE_CATEGORIES = [
-  { key: 'material',    label: 'Material',      icon: ShoppingBag,   color: 'badge-blue'  },
-  { key: 'inscripcion', label: 'Inscripciones',  icon: GraduationCap, color: 'badge-gold'  },
-  { key: 'licencia',    label: 'Licencias',      icon: Award,         color: 'badge-green' },
-  { key: 'evento',      label: 'Eventos',        icon: Calendar,      color: 'badge-red'   },
-  { key: 'otro',        label: 'Otros',          icon: Tag,           color: 'badge-gray'  },
+  { key: 'material',    label: 'Material',      singular: 'Material',   icon: ShoppingBag,   color: 'badge-blue'  },
+  { key: 'inscripcion', label: 'Inscripciones',  singular: 'Inscripción', icon: GraduationCap, color: 'badge-gold'  },
+  { key: 'licencia',    label: 'Licencias',      singular: 'Licencia',   icon: Award,         color: 'badge-green' },
+  { key: 'evento',      label: 'Eventos',        singular: 'Evento',     icon: Calendar,      color: 'badge-red'   },
+  { key: 'otro',        label: 'Otros',          singular: 'Otro',       icon: Tag,           color: 'badge-gray'  },
 ]
 
 export default function AdminPayments() {
@@ -109,7 +109,7 @@ export default function AdminPayments() {
             {CHARGE_CATEGORIES.map(cat => (
               tab === cat.key && (
                 <button key={cat.key} onClick={() => setCreatingCharge(cat.key)} className="btn-primary flex items-center gap-2">
-                  <Plus size={15} /> Nuevo {cat.label.slice(0,-1) || cat.label}
+                  <Plus size={15} /> Nuevo {cat.singular}
                 </button>
               )
             ))}

@@ -45,6 +45,18 @@ export const studentService = {
     const res = await api.get('/students', { params })
     return res.data
   },
+  getPending: async () => {
+    const res = await api.get('/students/pending')
+    return res.data
+  },
+  approve: async (id) => {
+    const res = await api.put(`/students/${id}/approve`)
+    return res.data
+  },
+  reject: async (id) => {
+    const res = await api.delete(`/students/${id}/reject`)
+    return res.data
+  },
   search: async (query) => {
     const res = await api.get('/students/search', { params: { q: query } })
     return res.data
@@ -61,11 +73,10 @@ export const studentService = {
     const res = await api.delete(`/students/${id}`)
     return res.data
   },
-
   toggleActive: async (id) => {
-  const res = await api.put(`/students/${id}/toggle-active`)
-  return res.data
-},
+    const res = await api.put(`/students/${id}/toggle-active`)
+    return res.data
+  },
   uploadPhoto: async (id, file) => {
     const form = new FormData()
     form.append('foto', file)
